@@ -24,7 +24,7 @@ export function CloseDialog({ v, staffName, onClose, onDone }: { v: DayVisit; st
   const subtotal = useMemo(() => items.reduce((s, i) => s + (pkgUse[i.id] ? 0 : (Number(prices[i.id]) || 0) - Number(i.discount)), 0), [items, prices, pkgUse]);
   type P = Awaited<ReturnType<typeof listProductsForSale>>[number];
   const [catalog, setCatalog] = useState<P[] | null>(null);
-  const [prodLines, setProdLines] = useState<{ productId: string; qty: string; price: string }[]>([]);
+  const [prodLines, setProdLines] = useState<{ productId: string; qty: string; price: string; staffId?: string | null }[]>(() => (v.products ?? []).map((p) => ({ productId: p.product_id, qty: String(Number(p.qty)), price: String(Number(p.unit_price)), staffId: p.staff_id })));
   useEffect(() => { let alive = true; listProductsForSale().then((p) => { if (alive) setCatalog(p); }).catch(() => setCatalog([])); return () => { alive = false; }; }, []);
   const prodTotal = prodLines.reduce((s, l) => s + (Number(l.qty) || 0) * (Number(l.price) || 0), 0);
   const total = Math.round(subtotal * (1 - (Number(disc) || 0) / 100) + prodTotal);
@@ -56,7 +56,7 @@ export function CloseDialog({ v, staffName, onClose, onDone }: { v: DayVisit; st
         payments: effPays.map((p) => ({ method: p.method, amount: Number(p.amount) || 0, ref: p.ref })),
         itemOverrides: Object.fromEntries(items.map((i) => [i.id, Number(prices[i.id]) || 0])),
         packageUse: pkgUse,
-        products: prodLines.filter((l) => l.productId && Number(l.qty) > 0).map((l) => ({ productId: l.productId, qty: Number(l.qty), unitPrice: Number(l.price) || 0, staffId: sellerId })),
+        products: prodLines.filter((l) => l.productId && Number(l.qty) > 0).map((l) => ({ productId: l.productId, qty: Number(l.qty), unitPrice: Number(l.price) || 0, staffId: l.staffId ?? sellerId })),
       });
       if (!r.ok) setErr(r.error); else onDone();
     });

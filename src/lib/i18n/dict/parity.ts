@@ -241,5 +241,12 @@ const d: Record<string, [string, string]> = {
   "Alt menü": ["Bottom menu", "Нижнее меню"],
   "Kontrol": ["Control", "Контроль"],
   "Çalışma": ["Schedule", "График"],
+  // randevu penceresinde ürün satışı
+  "Satan personel": ["Sold by", "Продавец"],
+  "— satan —": ["— seller —", "— продавец —"],
+  "{n} ürün": ["{n} products", "{n} товар(ов)"],
+  "Ürünler kaydedilemedi: {msg}": ["Products could not be saved: {msg}", "Не удалось сохранить товары: {msg}"],
+  "Satışa açık ürün yok. Ürünler sayfasından ekleyin.": ["No products for sale. Add them on the Products page.", "Нет товаров для продажи. Добавьте их на странице «Товары»."],
+  "Müşteri ürün alırsa buradan ekleyin; fiyatı toplama eklenir.": ["If the client buys a product, add it here; its price is added to the total.", "Если клиент покупает товар, добавьте его здесь — цена прибавится к итогу."],
 };
 export default d;

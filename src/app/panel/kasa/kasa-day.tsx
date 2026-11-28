@@ -111,11 +111,12 @@ export function KasaDay(props: { date: string; visits: DayVisit[]; otherSales: O
 function VisitRow({ v, staffName, action }: { v: DayVisit; staffName: (id: string | null) => string; action: React.ReactNode }) {
   const t = useT();
   const items = v.items.filter((i) => i.status !== "cancelled").sort((a, b) => a.starts_at.localeCompare(b.starts_at));
-  const sub = items.reduce((s, i) => s + Number(i.price) - Number(i.discount), 0);
+  const prodN = (v.products ?? []).length;
+  const sub = items.reduce((s, i) => s + Number(i.price) - Number(i.discount), 0) + (v.products ?? []).reduce((s, p) => s + Number(p.qty) * Number(p.unit_price), 0);
   return (
     <div className="grid grid-cols-[1fr_auto] gap-3 items-center rounded-xl bg-sunk px-3 py-2">
       <div className="min-w-0">
-        <div className="font-semibold truncate">{v.customer ? fullName(v.customer) : t("Müşterisiz")} <span className="text-muted font-normal text-xs">· {t("{n} hizmet", { n: items.length })} · {money(sub)}</span></div>
+        <div className="font-semibold truncate">{v.customer ? fullName(v.customer) : t("Müşterisiz")} <span className="text-muted font-normal text-xs">· {t("{n} hizmet", { n: items.length })}{prodN > 0 && ` + ${t("{n} ürün", { n: prodN })}`} · {money(sub)}</span></div>
         <div className="text-xs text-muted truncate">{items.map((i) => `${fmtTime(i.starts_at)} ${i.service_name} (${staffName(i.staff_id).split(" ")[0]})`).join(" · ")}</div>
       </div>
       {action}

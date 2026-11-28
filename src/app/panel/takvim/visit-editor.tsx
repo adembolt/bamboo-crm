@@ -15,10 +15,12 @@ import { CloseDialog } from "@/app/panel/kasa/close-dialog";
 import type { DayVisit } from "@/lib/queries/kasa";
 import { getVisitDetail, saveVisit, createVisit, deleteVisit, voidVisitSale, repeatVisit, checkPromo, addVisitFile, deleteVisitFile, staffDayItems, quickCustomer, type SaveLine } from "./visit-actions";
 import { DateGridPicker } from "@/components/date-grid-picker";
+import { listProductsForSale } from "@/app/panel/urunler/actions";
 
 type Svc = { id: string; category_id: string | null; code: string | null; name_tr: string; duration_min: number; buffer_min: number; price: number };
 type Cat = { id: string; name_tr: string; sort_order: number };
 type Detail = Extract<Awaited<ReturnType<typeof getVisitDetail>>, { ok: true }>;
+type PLine = { key: string; productId: string; qty: string; price: string; staffId: string | null };
 type Line = { key: string; id?: string; serviceId: string | null; serviceName: string; staffId: string | null; time: string; duration: string; price: string; discPct: string; discAmt: string; packageId?: string | null };
 
 const COLORS = ["", "#7cc68d", "#efcf6b", "#93dfd8", "#b394e6", "#ec8a7e", "#c8dc5b", "#86a8ea"];
@@ -30,8 +32,8 @@ const ST: Record<VisitStatus, string> = { pending: "Onay bekliyor", confirmed: "
 const toMin = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + (m || 0); };
 const r2 = (n: number) => Math.round(n * 100) / 100;
 let seq = 0; const k = () => `n${++seq}`;
-type SnapIn = { date: string; status: string; notes: string; color: string; anon: boolean; remind: number[]; remindConfirm: boolean; review: string; promo: string; brk: number; customerId: string | null; newName: string; lines: Line[] };
-const snapOf = (x: SnapIn) => JSON.stringify([x.date, x.status, x.notes, x.color, x.anon, x.remind, x.remindConfirm, x.review, x.promo, x.brk, x.customerId, x.newName, x.lines.map((l) => [l.id, l.serviceId, l.serviceName, l.staffId, l.time, l.duration, l.price, l.discAmt])]);
+type SnapIn = { prods?: PLine[]; date: string; status: string; notes: string; color: string; anon: boolean; remind: number[]; remindConfirm: boolean; review: string; promo: string; brk: number; customerId: string | null; newName: string; lines: Line[] };
+const snapOf = (x: SnapIn) => JSON.stringify([x.date, x.status, x.notes, x.color, x.anon, x.remind, x.remindConfirm, x.review, x.promo, x.brk, x.customerId, x.newName, x.lines.map((l) => [l.id, l.serviceId, l.serviceName, l.staffId, l.time, l.duration, l.price, l.discAmt]), (x.prods ?? []).map((p) => [p.productId, p.qty, p.price, p.staffId])]);
 
 export type NewVisitDraft = { date: string; staffId: string | null; time: string; customer?: PickedCustomer; serviceId?: string };
 
@@ -51,6 +53,10 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
   // form
   const [date, setDate] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
+  const [prods, setProds] = useState<PLine[]>([]);
+  type Prod = Awaited<ReturnType<typeof listProductsForSale>>[number];
+  const [catalog, setCatalog] = useState<Prod[] | null>(null);
+  useEffect(() => { if (!canWrite) return; let alive = true; listProductsForSale().then((p) => { if (alive) setCatalog(p); }).catch(() => { if (alive) setCatalog([]); }); return () => { alive = false; }; }, [canWrite]);
   const [customer, setCustomer] = useState<PickedCustomer | null>(null);
   const [newCust, setNewCust] = useState<{ first_name: string; last_name: string; phone: string } | null>(null);
   const [anon, setAnon] = useState(false);
@@ -88,8 +94,8 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
       const ls: Line[] = [{ key: k(), serviceId: svc?.id ?? null, serviceName: svc?.name_tr ?? "", staffId: dr.staffId, time: dr.time,
         duration: String(svc ? (ov?.d ?? svc.duration_min) + (svc.buffer_min || 0) : 60), price: String(svc ? Number(ov?.p ?? svc.price) : 0), discPct: "0", discAmt: "0" }];
       setDate(dr.date); setStatus("confirmed"); setNotes(""); setColor(""); setAnon(false); setRemind([1440]); setRemindConfirm(true); setReview("auto"); setPromo("");
-      setCustomer(dr.customer ?? null); setBrk(0); setLines(ls);
-      setInitialSnap(snapOf({ date: dr.date, status: "confirmed", notes: "", color: "", anon: false, remind: [1440], remindConfirm: true, review: "auto", promo: "", brk: 0, customerId: dr.customer?.id ?? null, newName: "", lines: ls }));
+      setCustomer(dr.customer ?? null); setBrk(0); setLines(ls); setProds([]);
+      setInitialSnap(snapOf({ prods: [], date: dr.date, status: "confirmed", notes: "", color: "", anon: false, remind: [1440], remindConfirm: true, review: "auto", promo: "", brk: 0, customerId: dr.customer?.id ?? null, newName: "", lines: ls }));
       setRepeatDate(addDays(dr.date, 7)); setNewFiles([]); setDelFiles(new Set());
       return;
     }
@@ -107,8 +113,10 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
       price: String(i.price), discPct: i.price > 0 && i.discount > 0 ? String(r2((i.discount / i.price) * 100)) : "0", discAmt: String(i.discount), packageId: i.packageId,
     }));
     setLines(ls);
+    const ps: PLine[] = (r.products ?? []).map((p) => ({ key: p.id, productId: p.productId, qty: String(p.qty), price: String(p.unitPrice), staffId: p.staffId }));
+    setProds(ps);
     const b = r.items.reduce((m, i) => Math.max(m, i.breakMin), 0);
-    setInitialSnap(snapOf({ date: v.date, status: v.status, notes: v.notes ?? "", color: v.color ?? "", anon: v.isAnonymous, remind: v.remindOffsets ?? [], remindConfirm: v.remindConfirm, review: v.reviewRequest || "auto", promo: v.promoCode ?? "", brk: b, customerId: r.customer?.id ?? null, newName: "", lines: ls }));
+    setInitialSnap(snapOf({ prods: ps, date: v.date, status: v.status, notes: v.notes ?? "", color: v.color ?? "", anon: v.isAnonymous, remind: v.remindOffsets ?? [], remindConfirm: v.remindConfirm, review: v.reviewRequest || "auto", promo: v.promoCode ?? "", brk: b, customerId: r.customer?.id ?? null, newName: "", lines: ls }));
     setRepeatDate(addDays(v.date, 7));
     setNewFiles([]); setDelFiles(new Set());
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -116,7 +124,7 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
   useEffect(() => { const id = setTimeout(() => { load(); }, 0); return () => clearTimeout(id); }, [load]);
   useEffect(() => { if (!date) return; let alive = true; staffDayItems(date).then((x) => { if (alive) setDayItems(x); }); return () => { alive = false; }; }, [date]);
 
-  const snap = snapOf({ date, status, notes, color, anon, remind, remindConfirm, review, promo, brk, customerId: anon ? null : customer?.id ?? null, newName: newCust?.first_name ?? "", lines });
+  const snap = snapOf({ prods, date, status, notes, color, anon, remind, remindConfirm, review, promo, brk, customerId: anon ? null : customer?.id ?? null, newName: newCust?.first_name ?? "", lines });
   const dirty = !!initialSnap && (snap !== initialSnap || newFiles.length > 0 || delFiles.size > 0);
   const tryClose = () => { if (dirty && !confirm(t("Kaydedilmemiş değişiklikler var. Kaydetmeden kapatılsın mı?"))) return; onClose(); };
   const sale = d?.sale ?? null;
@@ -126,7 +134,13 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
   const svcById = useMemo(() => new Map(services.map((s) => [s.id, s])), [services]);
   const myIds = new Set(lines.map((l) => l.id).filter(Boolean) as string[]);
   const lineTotal = (l: Line) => Math.max(0, (Number(l.price) || 0) - (Number(l.discAmt) || 0));
-  const total = lines.reduce((s, l) => s + lineTotal(l), 0);
+  const svcTotal = lines.reduce((s, l) => s + lineTotal(l), 0);
+  const prodLineTotal = (p: PLine) => r2((Number(p.qty) || 0) * (Number(p.price) || 0));
+  const prodTotal = prods.reduce((s, p) => s + (p.productId ? prodLineTotal(p) : 0), 0);
+  const total = svcTotal + prodTotal;
+  const prodName = (id: string) => catalog?.find((x) => x.id === id) ?? d?.products?.find((x) => x.productId === id);
+  function setProd(key: string, patch: Partial<PLine>) { setProds((ps) => ps.map((p) => (p.key === key ? { ...p, ...patch } : p))); }
+  function addProd() { setProds((ps) => [...ps, { key: k(), productId: "", qty: "1", price: "", staffId: lines.find((l) => l.staffId)?.staffId ?? null }]); }
   const ordered = [...lines].sort((a, b) => a.time.localeCompare(b.time));
   const lastKey = ordered[ordered.length - 1]?.key;
 
@@ -173,7 +187,8 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
 
   function payload(customerId: string | null): Parameters<typeof saveVisit>[0] {
     const ls: SaveLine[] = lines.map((l) => ({ id: l.id, serviceId: l.serviceId, serviceName: l.serviceName, staffId: l.staffId, time: l.time, duration: Number(l.duration) || 0, price: Number(l.price) || 0, discount: Number(l.discAmt) || 0 }));
-    return { visitId: visitId ?? "", date, lines: ls, customerId, isAnonymous: anon, status, notes, color, remindOffsets: remind, remindConfirm, reviewRequest: review, promoCode: promo, breakMin: brk };
+    const products = prods.filter((p) => p.productId && (Number(p.qty) || 0) > 0).map((p) => ({ productId: p.productId, qty: Number(p.qty) || 0, unitPrice: Number(p.price) || 0, staffId: p.staffId }));
+    return { visitId: visitId ?? "", date, lines: ls, products, customerId, isAnonymous: anon, status, notes, color, remindOffsets: remind, remindConfirm, reviewRequest: review, promoCode: promo, breakMin: brk };
   }
 
   function save(after?: () => Promise<void> | void) {
@@ -286,6 +301,37 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
           ); })}
           <div className="flex items-center justify-between">
             {!locked ? <button type="button" className="btn ghost sm" onClick={addLine}>{t("+ Hizmet ekle")}</button> : <span />}
+            <span className="text-sm text-muted">{t("Hizmetler")} <b className="num ml-1 text-ink">{money(svcTotal)}</b></span>
+          </div>
+
+          {/* Ürün satışı: fiyatı randevu toplamına eklenir, ödeme alınınca stoktan düşer */}
+          <div className="grid gap-2 border-t border-line pt-3 mt-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-muted uppercase tracking-wide">{t("Ürün satışı")}</span>
+              {!locked && <button type="button" className="btn ghost sm" disabled={catalog === null} onClick={addProd}>{catalog === null ? t("Ürünler yükleniyor…") : t("+ Ürün ekle")}</button>}
+            </div>
+            {prods.length === 0 && <span className="text-xs text-muted">{catalog && catalog.length === 0 && !locked ? t("Satışa açık ürün yok. Ürünler sayfasından ekleyin.") : t("Müşteri ürün alırsa buradan ekleyin; fiyatı toplama eklenir.")}</span>}
+            {prods.map((p) => { const cp = catalog?.find((x) => x.id === p.productId); return (
+              <div key={p.key} className="grid gap-1">
+                <div className="grid grid-cols-6 lg:grid-cols-[2.4fr_1.3fr_70px_100px_90px_28px] gap-2 items-center rounded-xl lg:rounded-none bg-sunk/40 lg:bg-transparent p-2 lg:p-0">
+                  <span className="inp col-span-6 lg:col-span-1"><select aria-label={t("Ürün")} value={p.productId} disabled={locked} onChange={(e) => { const np = catalog?.find((x) => x.id === e.target.value); setProd(p.key, { productId: e.target.value, price: np ? String(np.sale_price) : p.price }); }}>
+                    <option value="">{t("Ürün seç…")}</option>
+                    {p.productId && !cp && <option value={p.productId}>{prodName(p.productId)?.name ?? t("Ürün")}</option>}
+                    {(catalog ?? []).map((x) => <option key={x.id} value={x.id}>{x.name}{x.brand ? ` · ${x.brand}` : ""} · {money(x.sale_price)} ({x.stock_qty} {x.unit})</option>)}
+                  </select></span>
+                  <span className="inp col-span-3 lg:col-span-1"><select aria-label={t("Satan personel")} value={p.staffId ?? ""} disabled={locked} onChange={(e) => setProd(p.key, { staffId: e.target.value || null })}><option value="">{t("— satan —")}</option>{staff.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select></span>
+                  <span className="inp col-span-1"><input aria-label={t("Adet")} inputMode="decimal" className="text-right" value={p.qty} disabled={locked} onChange={(e) => setProd(p.key, { qty: e.target.value })} /></span>
+                  <span className="inp col-span-2 lg:col-span-1"><input aria-label={t("Birim fiyat")} inputMode="decimal" className="text-right" value={p.price} disabled={locked} onChange={(e) => setProd(p.key, { price: e.target.value })} /></span>
+                  <b className="num text-right col-span-5 lg:col-span-1">{money(prodLineTotal(p))}</b>
+                  {!locked ? <button type="button" className="btn ghost sm px-1" aria-label={t("Satırı kaldır")} onClick={() => setProds(prods.filter((x) => x.key !== p.key))}>✕</button> : <span />}
+                </div>
+                {cp && (Number(p.qty) || 0) > cp.stock_qty && <span className="text-[11px] text-warn">{t("Stokta {n} {unit} var; satış stoğu eksiye düşürür.", { n: cp.stock_qty, unit: cp.unit })}</span>}
+              </div>
+            ); })}
+            {prods.length > 0 && <div className="text-right text-sm text-muted">{t("Ürünler")} <b className="num ml-1 text-ink">{money(prodTotal)}</b></div>}
+          </div>
+
+          <div className="flex items-center justify-end border-t border-line pt-2">
             <span className="text-sm">{t("Toplam")} <b className="font-display text-xl num ml-1">{money(total)}</b></span>
           </div>
         </div>

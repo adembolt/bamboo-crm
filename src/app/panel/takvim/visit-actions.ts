@@ -26,6 +26,7 @@ export async function getVisitDetail(visitId: string) {
     supabase.from("audit_log").select("action, diff, created_at, actor_id").eq("entity", "visit").eq("entity_id", visitId).order("created_at", { ascending: false }).limit(30),
     supabase.from("sales").select("id, total").eq("visit_id", visitId).maybeSingle(),
   ]);
+  const { data: vprods } = await supabase.from("visit_products").select("id, product_id, qty, unit_price, staff_id, product:products(name, unit)").eq("visit_id", visitId).order("created_at");
   const { data: cforms } = cid ? await supabase.from("client_forms").select("id, form_key, form_date, status, visit_id").eq("customer_id", cid).order("form_date", { ascending: false }).limit(60) : { data: [] };
   const signed = await Promise.all((files ?? []).map(async (f) => {
     const { data } = await supabase.storage.from("visit-files").createSignedUrl(f.storage_path, 3600);
@@ -48,15 +49,26 @@ export async function getVisitDetail(visitId: string) {
     files: signed,
     audit: (audit ?? []).map((a) => ({ ...a, actor: actors?.find((x) => x.id === a.actor_id)?.full_name ?? "" })),
     sale: sale ? { id: sale.id, total: Number(sale.total) } : null,
+    products: (vprods ?? []).map((p) => ({ id: p.id, productId: p.product_id, name: p.product?.name ?? "", unit: p.product?.unit ?? "", qty: Number(p.qty), unitPrice: Number(p.unit_price), staffId: p.staff_id })),
     forms: (cforms ?? []).map((f) => ({ id: f.id, key: f.form_key, date: f.form_date, status: f.status, visitId: f.visit_id })),
   };
 }
 
 export type SaveLine = { id?: string; serviceId: string | null; serviceName: string; staffId: string | null; time: string; duration: number; price: number; discount: number };
+export type SaveProduct = { productId: string; qty: number; unitPrice: number; staffId: string | null };
 export type SaveVisitInput = {
-  visitId: string; date: string; lines: SaveLine[]; customerId: string | null; isAnonymous: boolean;
+  visitId: string; date: string; lines: SaveLine[]; products?: SaveProduct[]; customerId: string | null; isAnonymous: boolean;
   status: VisitStatus; notes: string; color: string; remindOffsets: number[]; remindConfirm: boolean; reviewRequest: string; promoCode: string; breakMin: number;
 };
+
+/** Randevudaki ürünleri yazar. replace=true: önceki listenin yerine geçer (düzenleme); false: ekler (aynı güne birleşen yeni randevu) */
+async function writeVisitProducts(supabase: Awaited<ReturnType<typeof requireOps>>["supabase"], visitId: string, products: SaveProduct[] | undefined, replace: boolean) {
+  if (!products) return null;
+  const rows = products.filter((p) => p.productId && p.qty > 0).map((p) => ({ visit_id: visitId, product_id: p.productId, qty: Math.round(p.qty * 100) / 100, unit_price: Math.max(0, Math.round(p.unitPrice * 100) / 100), staff_id: p.staffId }));
+  if (replace) { const { error } = await supabase.from("visit_products").delete().eq("visit_id", visitId); if (error) return error.message; }
+  if (rows.length) { const { error } = await supabase.from("visit_products").insert(rows); if (error) return error.message; }
+  return null;
+}
 
 async function audit(action: string, visitId: string, diff: unknown) {
   const { supabase, user } = await requireOps();
@@ -102,6 +114,11 @@ export async function saveVisit(input: SaveVisitInput) {
     }
   }
 
+  const { data: prodBefore } = await supabase.from("visit_products").select("product_id, qty, unit_price").eq("visit_id", input.visitId);
+  const { count: paidCount } = await supabase.from("sales").select("id", { count: "exact", head: true }).eq("visit_id", input.visitId);
+  const pErr = paidCount ? null : await writeVisitProducts(supabase, input.visitId, input.products, true);
+  if (pErr) return { ok: false as const, error: t("Ürünler kaydedilemedi: {msg}", { msg: pErr }) };
+
   // Gelmedi işaretlendiyse müşterinin gelmeme sayacını artır
   const custAfter = input.isAnonymous ? null : input.customerId;
   if (input.status === "no_show" && before.status !== "no_show" && custAfter) {
@@ -118,6 +135,10 @@ export async function saveVisit(input: SaveVisitInput) {
   const aItems = lines.map((l) => `${l.time} ${l.serviceName} ${l.price - l.discount}`).sort().join(" | ");
   if (bItems !== aItems) changes.push(`hizmetler: ${aItems}`);
   if (removed.length) changes.push(`${removed.length} kalem silindi`);
+  if (input.products) {
+    const pk = (a: { product_id?: string; productId?: string; qty: number; unit_price?: number; unitPrice?: number }[]) => a.map((x) => `${x.product_id ?? x.productId}:${Number(x.qty)}:${Number(x.unit_price ?? x.unitPrice)}`).sort().join("|");
+    if (pk(prodBefore ?? []) !== pk(input.products.filter((p) => p.productId && p.qty > 0))) changes.push(`ürünler: ${input.products.filter((p) => p.productId && p.qty > 0).length} kalem`);
+  }
   if (changes.length) await audit("güncellendi", input.visitId, changes);
 
   revalidatePath("/panel/takvim"); revalidatePath("/panel");
@@ -174,6 +195,8 @@ export async function createVisit(input: Omit<SaveVisitInput, "visitId">) {
     }
     inserted.push(it.id);
   }
+  const pErr = await writeVisitProducts(supabase, visitId!, input.products, false);
+  if (pErr) { await undo(); return { ok: false as const, error: t("Ürünler kaydedilemedi: {msg}", { msg: pErr }) }; }
   await audit(created ? "oluşturuldu" : "hizmet eklendi", visitId, lines.map((l) => `${l.time} ${l.serviceName} ${l.price - l.discount}`));
   revalidatePath("/panel/takvim"); revalidatePath("/panel");
   return { ok: true as const, visitId: visitId!, merged: !created };

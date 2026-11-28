@@ -114,6 +114,7 @@ export type CustomerPhoto = { id: string; customer_id: string; storage_path: str
 export type Tip = { id: string; tip_date: string; staff_id: string; amount: number; method: PayMethod; to_payroll: boolean; customer_id: string | null; note: string; created_by: string | null; created_at: string };
 export type Fine = { id: string; customer_id: string; visit_id: string | null; kind: "no_show" | "late_cancel" | "other"; amount: number; reason: string; fine_date: string; waived: boolean; created_by: string | null; created_at: string };
 export type CallLog = { id: string; call_at: string; direction: "in" | "out"; outcome: "answered" | "missed" | "no_answer" | "booked" | "callback"; customer_id: string | null; phone: string; note: string; created_by: string | null; created_at: string };
+export type VisitProduct = { id: string; visit_id: string; product_id: string; qty: number; unit_price: number; staff_id: string | null; created_at: string };
 export type ReferralOffer = { id: string; name: string; referrer_points: number; invitee_discount: number; is_active: boolean; created_at: string };
 export type ReferralReward = { id: string; invitee_id: string; referrer_id: string; offer_id: string | null; points: number; sale_id: string | null; created_at: string };
 export type Deal = { id: string; title: string; description: string; discount_percent: number | null; price: number | null; old_price: number | null; starts_on: string; ends_on: string | null; service_ids: string[]; is_published: boolean; is_archived: boolean; created_at: string };
@@ -192,6 +193,7 @@ export type Database = {
       customer_notes: Tbl<CustomerNote, "created_by", [R<"customer_notes_customer_id_fkey","customer_id","customers">, R<"customer_notes_created_by_fkey","created_by","profiles">]>;
       customer_photos: Tbl<CustomerPhoto, "caption" | "taken_at" | "kind" | "visit_id" | "created_by", [R<"customer_photos_customer_id_fkey","customer_id","customers">]>;
       visits: Tbl<Visit, Exclude<keyof Visit, "visit_date">, [R<"visits_customer_id_fkey","customer_id","customers">]>;
+      visit_products: Tbl<VisitProduct, "qty" | "unit_price" | "staff_id", [R<"visit_products_visit_id_fkey","visit_id","visits">, R<"visit_products_product_id_fkey","product_id","products">, R<"visit_products_staff_id_fkey","staff_id","staff">]>;
       visit_items: Tbl<VisitItem, "service_id" | "staff_id" | "resource_id" | "price" | "discount" | "status" | "package_id" | "notes" | "break_min" | "dikidi_id" | "booked_by_staff_id", [R<"visit_items_visit_id_fkey","visit_id","visits">, R<"visit_items_staff_id_fkey","staff_id","staff">, R<"visit_items_service_id_fkey","service_id","services">]>;
       customer_packages: Tbl<CustomerPackage, "service_id" | "used_sessions" | "price_paid" | "purchased_at" | "expires_at" | "notes" | "sale_id" | "is_active", [R<"customer_packages_customer_id_fkey","customer_id","customers">]>;
       expenses: Tbl<Expense, "expense_date" | "category" | "description" | "method" | "staff_id" | "created_by" | "dikidi_id", [R<"expenses_staff_id_fkey","staff_id","staff">]>;
