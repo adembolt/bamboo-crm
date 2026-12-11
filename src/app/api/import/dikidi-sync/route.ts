@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { localToIso, normalizePhone } from "@/lib/format";
 import type { PayMethod, VisitStatus } from "@/lib/database.types";
 
-/* Günlük DIKIDI eşitlemesi. DIKIDI sekmesinde çalışan /dikidi-sync.js çağırır (settings.import_token).
+/* Günlük DIKIDI eşitlemesi. DIKIDI sekmesinde çalışan /dikidi-sync.js çağırır (app_secrets.import_token).
    Her kayıt DIKIDI kimliğiyle tutulur; aynı aralık tekrar gönderilirse günceller, çoğaltmaz. */
 
 export const maxDuration = 60;
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
   const json = (b: unknown, status = 200) => Response.json(b, { status, headers: cors });
   const db = createAdminClient();
   const token = req.headers.get("x-import-token") ?? "";
-  const { data: st } = await db.from("settings").select("import_token").eq("id", 1).single();
+  const { data: st } = await db.from("app_secrets").select("import_token").eq("id", 1).single();
   if (!st?.import_token || token.length < 16 || token !== st.import_token) return json({ error: "unauthorized" }, 401);
 
   let body: { kind?: string; data?: Record<string, unknown> };
