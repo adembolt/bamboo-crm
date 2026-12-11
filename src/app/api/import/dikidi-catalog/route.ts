@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import type { Customer } from "@/lib/database.types";
 
 /* DIKIDI katalog aktarımı (çalışma takvimi, personel ↔ hizmet, …).
-   DIKIDI panel sekmesinden tarayıcı JS'i ile çağrılır; settings.import_token ile korunur.
+   DIKIDI panel sekmesinden tarayıcı JS'i ile çağrılır; app_secrets.import_token ile korunur.
    Her tür kendi kapsamını tamamen yeniden yazar (idempotent): aynı veriyle tekrar çalıştırmak güvenlidir. */
 
 const ORIGINS = ["https://dikidi.net", "https://beauty.dikidi.net"];
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
   const json = (b: unknown, status = 200) => Response.json(b, { status, headers: cors });
   const db = createAdminClient();
   const token = req.headers.get("x-import-token") ?? "";
-  const { data: st } = await db.from("settings").select("import_token").eq("id", 1).single();
+  const { data: st } = await db.from("app_secrets").select("import_token").eq("id", 1).single();
   if (!st?.import_token || token.length < 16 || token !== st.import_token) return json({ error: "unauthorized" }, 401);
 
   let body: { kind?: string; data?: unknown; dryRun?: boolean };

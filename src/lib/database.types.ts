@@ -169,6 +169,7 @@ export type Database = {
     Tables: {
       profiles: Tbl<Profile, "full_name" | "role" | "staff_id" | "locale">;
       settings: Tbl<Settings, keyof Settings>;
+      app_secrets: { Row: { id: number; import_token: string; updated_at: string }; Insert: { id?: number; import_token?: string; updated_at?: string }; Update: Partial<{ id: number; import_token: string; updated_at: string }>; Relationships: [] };
       service_categories: Tbl<ServiceCategory, "code" | "name_en" | "name_ru" | "sort_order" | "color" | "online_visible" | "is_active">;
       services: Tbl<Service, Exclude<keyof Service, "name_tr">, [R<"services_category_id_fkey","category_id","service_categories">]>;
       staff: Tbl<Staff, Exclude<keyof Staff, "full_name">>;

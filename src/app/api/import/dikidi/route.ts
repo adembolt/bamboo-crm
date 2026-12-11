@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { localToIso, normalizePhone, todayIso } from "@/lib/format";
 
 /* DIKIDI randevu defteri (journal export) aktarımı.
-   Tarayıcıda DIKIDI sekmesinden çağrılır; settings.import_token ile korunur.
+   Tarayıcıda DIKIDI sekmesinden çağrılır; app_secrets.import_token ile korunur.
    Aynı import_ref ile tekrar çalıştırıldığında satışa bağlanmamış eski aktarım silinip yeniden yazılır. */
 
 type Row = { date: string; staff: string; start: string; end: string; price: number | null; name: string; phone: string; services: string[] };
@@ -25,7 +25,7 @@ const digits = (s: string) => s.replace(/\D/g, "");
 export async function POST(req: NextRequest) {
   const db = createAdminClient();
   const token = req.headers.get("x-import-token") ?? "";
-  const { data: st } = await db.from("settings").select("import_token").eq("id", 1).single();
+  const { data: st } = await db.from("app_secrets").select("import_token").eq("id", 1).single();
   if (!st?.import_token || token.length < 16 || token !== st.import_token) return json({ error: "unauthorized" }, 401);
 
   let body: { ref?: string; rows?: Row[]; dryRun?: boolean; reset?: boolean };

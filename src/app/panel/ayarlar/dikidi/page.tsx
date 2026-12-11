@@ -14,7 +14,7 @@ export default async function DikidiSyncPage() {
   const t = await getT();
   const admin = createAdminClient();
   const [{ data: st }, { data: runs }] = await Promise.all([
-    admin.from("settings").select("import_token").eq("id", 1).single(),
+    admin.from("app_secrets").select("import_token").eq("id", 1).single(),
     supabase.from("sync_runs").select("*").order("started_at", { ascending: false }).limit(15),
   ]);
   const token = st?.import_token ?? "";
