@@ -49,7 +49,9 @@ export async function applyUpdate(reason: string): Promise<{ ok: boolean; messag
     const after = await git("rev-parse", "HEAD");
     if (before === after) { busy = false; return { ok: true, message: "Zaten güncel." }; }
     const changed = await git("diff", "--name-only", before, after);
-    if (/^package(-lock)?\.json$/m.test(changed)) { await run("npm", ["install", "--no-audit", "--no-fund"], { cwd: CWD, timeout: 600_000 }); await log("npm install tamam"); }
+    if (/^package(-lock)?\.json$/m.test(changed)) { // Üretim sürecinde NODE_ENV=production olduğu için npm geliştirme paketlerini (tailwind, typescript…) siler ve sonraki build kırılır.
+      // Derleme bu paketlere ihtiyaç duyar: hepsini kur.
+      await run("npm", ["install", "--include=dev", "--no-audit", "--no-fund"], { cwd: CWD, timeout: 600_000, env: { ...process.env, NODE_ENV: "development" } }); await log("npm install tamam"); }
     await log(`${reason}: ${before.slice(0, 7)} → ${after.slice(0, 7)}`);
     if (isDev) { busy = false; last = { ...(last ?? (await checkUpdate(false))), lastResult: `Güncellendi (${after.slice(0, 7)})` }; return { ok: true, message: "Güncellendi. Sayfa birkaç saniyede yenilenir." }; }
     // Yeni sürüm ayrı klasörde derlenir; çalışan .next'e dokunulmaz
