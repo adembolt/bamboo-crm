@@ -174,6 +174,7 @@ function SellDialog({ products, staff, onClose }: { products: Prod[]; staff: { i
   const [customer, setCustomer] = useState<PickedCustomer | null>(null);
   const [staffId, setStaffId] = useState("");
   const [lines, setLines] = useState<{ productId: string; qty: string; price: string }[]>([{ productId: "", qty: "1", price: "" }]);
+  const [showAll, setShowAll] = useState(false); // varsayılan: yalnız depoda olan ürünler
   const total = lines.reduce((s, l) => s + (Number(l.qty) || 0) * (Number(l.price) || 0), 0);
   const [pays, setPays] = useState<{ method: PayMethod; amount: string }[]>([{ method: "cash", amount: "" }]);
   const effPays = pays.length === 1 && pays[0].amount.trim() === "" ? [{ ...pays[0], amount: String(total) }] : pays; const paid = effPays.reduce((s, p) => s + (Number(p.amount) || 0), 0);
@@ -191,7 +192,7 @@ function SellDialog({ products, staff, onClose }: { products: Prod[]; staff: { i
         {lines.map((l, k) => { const p = products.find((x) => x.id === l.productId); return (
           <div key={k} className="grid grid-cols-[1fr_60px_90px_auto] gap-2 items-center">
             <span className="inp"><select value={l.productId} onChange={(e) => { const np = products.find((x) => x.id === e.target.value); setLine(k, { productId: e.target.value, price: np ? String(np.sale_price) : l.price }); }}>
-              <option value="">{t("Ürün seç…")}</option>{products.map((c) => <option key={c.id} value={c.id}>{c.name}{c.brand ? ` · ${c.brand}` : ""} ({c.stock_qty} {c.unit})</option>)}
+              <option value="">{t("Ürün seç…")}</option>{products.filter((c) => showAll || Number(c.stock_qty) > 0 || c.id === l.productId).map((c) => <option key={c.id} value={c.id}>{c.name}{c.brand ? ` · ${c.brand}` : ""} ({c.stock_qty} {c.unit})</option>)}
             </select></span>
             <span className="inp"><input inputMode="decimal" value={l.qty} onChange={(e) => setLine(k, { qty: e.target.value })} className="text-right" aria-label={t("Adet")} /></span>
             <span className="inp"><input inputMode="decimal" value={l.price} onChange={(e) => setLine(k, { price: e.target.value })} className="text-right" aria-label={t("Birim fiyat")} /></span>
@@ -199,7 +200,10 @@ function SellDialog({ products, staff, onClose }: { products: Prod[]; staff: { i
             {p && Number(l.qty) > p.stock_qty && <span className="col-span-4 text-[11px] text-warn">{t("Stokta {qty} {unit} var.", { qty: p.stock_qty, unit: p.unit })}</span>}
           </div>
         ); })}
-        <button type="button" className="btn ghost sm justify-self-start" onClick={() => setLines([...lines, { productId: "", qty: "1", price: "" }])}>{t("+ Ürün")}</button>
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" className="btn ghost sm justify-self-start" onClick={() => setLines([...lines, { productId: "", qty: "1", price: "" }])}>{t("+ Ürün")}</button>
+          <label className="text-xs text-muted flex items-center gap-1"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />{t("Depoda olmayanları da göster")}</label>
+        </div>
         <label className="f">{t("Satışı yapan (ürün primi)")}<span className="inp"><select value={staffId} onChange={(e) => setStaffId(e.target.value)}><option value="">—</option>{staff.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select></span></label>
         <div className="flex justify-between items-baseline border-t border-line pt-2"><span className="text-sm text-muted">{t("Toplam")}</span><b className="font-display text-2xl num">{money(total)}</b></div>
         {pays.map((p, i) => (

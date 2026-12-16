@@ -24,6 +24,7 @@ export function CloseDialog({ v, staffName, onClose, onDone }: { v: DayVisit; st
   const subtotal = useMemo(() => items.reduce((s, i) => s + (pkgUse[i.id] ? 0 : (Number(prices[i.id]) || 0) - Number(i.discount)), 0), [items, prices, pkgUse]);
   type P = Awaited<ReturnType<typeof listProductsForSale>>[number];
   const [catalog, setCatalog] = useState<P[] | null>(null);
+  const [showAll, setShowAll] = useState(false); // varsayılan: yalnız depoda olan ürünler
   const [prodLines, setProdLines] = useState<{ productId: string; qty: string; price: string }[]>([]);
   useEffect(() => { let alive = true; listProductsForSale().then((p) => { if (alive) setCatalog(p); }).catch(() => setCatalog([])); return () => { alive = false; }; }, []);
   const prodTotal = prodLines.reduce((s, l) => s + (Number(l.qty) || 0) * (Number(l.price) || 0), 0);
@@ -84,7 +85,7 @@ export function CloseDialog({ v, staffName, onClose, onDone }: { v: DayVisit; st
           {prodLines.map((l, k) => { const p = catalog?.find((x) => x.id === l.productId); return (
             <div key={k} className="grid grid-cols-[1fr_60px_90px_auto] gap-2 items-center">
               <span className="inp"><select value={l.productId} onChange={(e) => { const np = catalog?.find((x) => x.id === e.target.value); setProdLines(prodLines.map((x, j) => j === k ? { ...x, productId: e.target.value, price: np ? String(np.sale_price) : x.price } : x)); }}>
-                <option value="">{t("Ürün seç…")}</option>{(catalog ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}{c.brand ? ` · ${c.brand}` : ""} ({c.stock_qty} {c.unit})</option>)}
+                <option value="">{t("Ürün seç…")}</option>{(catalog ?? []).filter((c) => showAll || Number(c.stock_qty) > 0 || c.id === l.productId).map((c) => <option key={c.id} value={c.id}>{c.name}{c.brand ? ` · ${c.brand}` : ""} ({c.stock_qty} {c.unit})</option>)}
               </select></span>
               <span className="inp"><input inputMode="decimal" value={l.qty} onChange={(e) => setProdLines(prodLines.map((x, j) => j === k ? { ...x, qty: e.target.value } : x))} className="text-right" aria-label={t("Adet")} /></span>
               <span className="inp"><input inputMode="decimal" value={l.price} onChange={(e) => setProdLines(prodLines.map((x, j) => j === k ? { ...x, price: e.target.value } : x))} className="text-right" aria-label={t("Birim fiyat")} /></span>
@@ -92,7 +93,10 @@ export function CloseDialog({ v, staffName, onClose, onDone }: { v: DayVisit; st
               {p && Number(l.qty) > p.stock_qty && <span className="col-span-4 text-[11px] text-warn">{t("Stokta {n} {unit} var; satış stoğu eksiye düşürür.", { n: p.stock_qty, unit: p.unit })}</span>}
             </div>
           ); })}
+<div className="flex flex-wrap items-center gap-3">
           <button type="button" className="btn ghost sm justify-self-start" disabled={catalog === null} onClick={() => setProdLines([...prodLines, { productId: "", qty: "1", price: "" }])}>{catalog === null ? t("Ürünler yükleniyor…") : catalog.length ? t("+ Ürün ekle") : t("+ Ürün ekle (önce Ürünler sayfasından ekleyin)")}</button>
+            {!!prodLines.length && <label className="text-xs text-muted flex items-center gap-1"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />{t("Depoda olmayanları da göster")}</label>}
+          </div>
         </div>
         <div className="grid grid-cols-[1fr_auto] gap-3 items-center border-t border-line pt-3">
           <label className="f">{t("İndirim %")}<span className="inp"><input inputMode="decimal" value={disc} onChange={(e) => setDisc(e.target.value)} /></span></label>

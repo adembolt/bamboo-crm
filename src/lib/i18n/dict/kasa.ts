@@ -34,6 +34,7 @@ const d: Record<string, [string, string]> = {
   "Aralık": ["Range", "Период"],
 
   // Sunucu işlemleri (hata mesajları)
+  "Depoda olmayanları da göster": ["Also show out-of-stock items", "Показать и товары без остатка"],
   "Ziyaret bulunamadı.": ["Visit not found.", "Визит не найден."],
   "Bu ziyaret zaten kapatılmış.": ["This visit has already been closed.", "Этот визит уже закрыт."],
   "Paket bulunamadı.": ["Package not found.", "Абонемент не найден."],
