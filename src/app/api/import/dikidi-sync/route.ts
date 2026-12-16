@@ -290,10 +290,11 @@ export async function POST(req: NextRequest) {
         const customerId = (phoneD && cust.byPhone.get(phoneD)) || cust.byName.get(sortedName(r.name)) || null;
         // aynı gün ziyareti (satışı yoksa) bağla
         let visitId: string | null = null;
+        let visitRef: string | null = null; // ziyaretin satışı zaten varsa: aynı ziyaretin başka uzmana ait parçası
         let visitItems: { id: string; staff_id: string | null; service_name: string; dikidi_id: string | null }[] = [];
         if (customerId) {
           const { data: v } = await db.from("visits").select("id, sale:sales(id), items:visit_items(id, staff_id, service_name, dikidi_id)").eq("customer_id", customerId).eq("visit_date", r.date).neq("status", "cancelled").limit(1).maybeSingle();
-          if (v) { visitItems = (v.items ?? []) as typeof visitItems; const has = Array.isArray(v.sale) ? v.sale.length : v.sale; if (!has) visitId = v.id; }
+          if (v) { visitItems = (v.items ?? []) as typeof visitItems; const has = Array.isArray(v.sale) ? v.sale.length : v.sale; if (!has) visitId = v.id; else visitRef = v.id; }
         }
         const lines = r.lines.map((l) => {
           const staffId = findStaff(l.master);
@@ -308,7 +309,7 @@ export async function POST(req: NextRequest) {
         });
         const discount = lines.reduce((s, l) => s + l.discount, 0);
         const { data: sale, error } = await db.from("sales").insert({
-          visit_id: visitId, customer_id: customerId, sale_date: r.date, subtotal: Math.round((total + discount) * 100) / 100, discount: Math.round(discount * 100) / 100, total,
+          visit_id: visitId, visit_ref: visitRef, customer_id: customerId, sale_date: r.date, subtotal: Math.round((total + discount) * 100) / 100, discount: Math.round(discount * 100) / 100, total,
           notes: "DIKIDI", dikidi_id: String(r.id), created_at: localToIso(r.date, hm(r.time) || "12:00"),
         }).select("id").single();
         if (error || !sale) throw new Error(error?.message ?? "sale");
