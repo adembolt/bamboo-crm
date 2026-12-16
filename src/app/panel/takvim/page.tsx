@@ -8,11 +8,12 @@ import { TodayButton } from "./today-button";
 import { FreeSlotFinder } from "./free-slots";
 import { CalendarShell } from "./calendar-shell";
 import { AppointmentSearch } from "./appointment-search";
-import { MiniCalendar, KasaSnapshot } from "./side-panel";
+import { MiniCalendar } from "./side-panel";
+import { DaySummary } from "./day-summary";
+import { loadDaySummary } from "@/lib/queries/day-summary";
 import { MobileCalHeader, MobileFabs } from "./mobile-header";
 import { MonthView, ListView } from "./views";
-import { money } from "@/lib/format";
-import { loadKasaDay, summarize } from "@/lib/queries/kasa";
+import { loadKasaDay } from "@/lib/queries/kasa";
 import { getT, getLang } from "@/lib/i18n/server";
 import { weekdayOf } from "@/lib/schedule";
 
@@ -51,11 +52,11 @@ export default async function CalendarPage({ searchParams }: PageProps<"/panel/t
     (staffServices[r.staff_id] ??= []).push(r.service_id);
     if (r.price_override !== null || r.duration_override !== null) overrides[`${r.staff_id}:${r.service_id}`] = { p: r.price_override === null ? null : Number(r.price_override), d: r.duration_override };
   }
-  const sum = summarize(kasa.visits, kasa.expenses, Number(kasa.settings.kdv_rate), kasa.otherSales);
   const busyDays = new Set((monthVisits ?? []).map((v) => v.visit_date));
   const counts: Record<string, number> = {};
   for (const v of monthVisits ?? []) counts[v.visit_date] = (counts[v.visit_date] ?? 0) + 1;
   const canWrite = !!profile && ["owner", "manager", "reception"].includes(profile.role);
+  const summary = await loadDaySummary(supabase, d, kasa, { staff: day.staff, items: day.items, schedules: day.schedules, dayHours: day.dayHours, timeOff: day.timeOff, openTime: day.settings.open_time, closeTime: day.settings.close_time });
   const wantStaff = typeof sp.s === "string" ? sp.s : "";
   const weekStaffId = day.staff.find((x) => x.id === wantStaff)?.id
     ?? day.staff.map((x) => ({ id: x.id, n: day.items.filter((it) => it.staff_id === x.id && it.status !== "cancelled").length })).sort((a, b) => b.n - a.n)[0]?.id ?? "";
@@ -75,7 +76,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/panel/t
       </div>
       <Link className="btn ghost justify-start" href={view === "week" ? `/panel/takvim?d=${d}` : `/panel/takvim?d=${d}&v=week${weekStaffId ? `&s=${weekStaffId}` : ""}`}>{view === "week" ? t("Gün görünümü") : t("Hafta görünümü (tek uzman)")}</Link>
       {backHref && <Link className="btn ghost justify-start" href={backHref}>⟲ {t("Bugüne dön")}</Link>}
-      <Link className="btn ghost justify-start" href={`/panel/kasa?d=${d}`}>₺ {t("Kasa")} · <span className="num">{money(sum.gross)}</span>{sum.expected > 0 && <span className="text-muted num"> · {t("Bekleyen")} {money(sum.expected)}</span>}</Link>
+      <Link className="btn ghost justify-start" href={`/panel/kasa?d=${d}`}>₺ {t("Kasa")}</Link>
       <Link className="btn ghost justify-start" href="/panel/online">{t("Online randevu talepleri")}</Link>
     </div>
   );
@@ -107,7 +108,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/panel/t
       </header>
       {view === "month" ? <MonthView date={d} counts={counts} /> : view === "list" ? <ListView date={d} items={day.items} staff={day.staff} /> : <CalendarShell side={<>
           <MiniCalendar date={d} busyDays={busyDays} />
-          <KasaSnapshot date={d} gross={sum.gross} byMethod={sum.byMethod} expected={sum.expected} openCount={kasa.visits.filter((v) => !v.sale).length} closedCount={kasa.visits.filter((v) => v.sale).length + kasa.otherSales.length} />
+          <DaySummary s={summary} canSeeMoney={canWrite} />
         </>}>
         <DayCalendar
           key={(isWeek ? `w${weekStart}${weekStaffId}` : `d${d}`) + (typeof sp.open === "string" ? sp.open : "") + (typeof sp.new === "string" ? sp.new : "") + (sp.add === "1" ? "a" : "")}
