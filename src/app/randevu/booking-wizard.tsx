@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { PhoneInput } from "@/components/phone-input";
 import { flexPrice, type PriceRule } from "@/lib/flex-price";
 import { t, pickName, type Lang } from "@/lib/booking/i18n";
 import { money, todayIso, addDays } from "@/lib/format";
@@ -152,7 +153,7 @@ export function BookingWizard(props: { lang: Lang; categories: Cat[]; services: 
           <div className="grid grid-cols-2 gap-3">
             <label className="f">{d.firstName} *<span className="inp"><input value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} autoComplete="given-name" required /></span></label>
             <label className="f">{d.lastName}<span className="inp"><input value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} autoComplete="family-name" /></span></label>
-            <label className="f col-span-2">{d.phone} *<span className="inp"><input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} inputMode="tel" autoComplete="tel" placeholder="+90 5xx xxx xx xx" required /></span></label>
+            <PhoneInput label={`${d.phone} *`} className="col-span-2" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} lang={lang} required />
             <label className="f col-span-2">{d.email}<span className="inp"><input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} type="email" autoComplete="email" /></span></label>
             <label className="f col-span-2">{d.notes}<span className="inp"><textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></span></label>
           </div>

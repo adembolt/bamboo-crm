@@ -1,5 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
+import { PhoneInput } from "@/components/phone-input";
 import { useRouter } from "next/navigation";
 import { useT } from "@/lib/i18n/client";
 import { CustomerPicker, type PickedCustomer } from "@/components/customer-picker";
@@ -22,7 +23,7 @@ export function CallForm() {
         {(["in", "out"] as const).map((d) => <button key={d} type="button" onClick={() => setDir(d)} className={`flex-1 px-3 py-1 rounded-md text-sm font-semibold ${dir === d ? "bg-surface shadow-card" : "text-muted"}`}>{d === "in" ? `↙ ${t("Gelen")}` : `↗ ${t("Giden")}`}</button>)}
       </div>
       <CustomerPicker value={c} onChange={setC} onNew={(n) => setPhone(n?.phone ?? "")} />
-      {!c && <label className="f">{t("Telefon (kayıtlı değilse)")}<span className="inp"><input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" /></span></label>}
+      {!c && <PhoneInput label={t("Telefon (kayıtlı değilse)")} value={phone} onChange={setPhone} />}
       <label className="f">{t("Sonuç")}<span className="inp"><select value={outcome} onChange={(e) => setOutcome(e.target.value)}>
         <option value="answered">{t("Görüşüldü")}</option><option value="booked">{t("Randevu alındı")}</option><option value="callback">{t("Geri aranacak")}</option>
         <option value="missed">{t("Cevapsız (gelen)")}</option><option value="no_answer">{t("Ulaşılamadı")}</option></select></span></label>

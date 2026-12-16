@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { PhoneInput } from "@/components/phone-input";
 import { useState, useActionState } from "react";
 import { useRouter } from "next/navigation";
 import type { Staff, StaffPayScheme } from "@/lib/database.types";
@@ -83,7 +84,7 @@ function StaffForm({ staff: s, onClose }: { staff: Staff | null; onClose: () => 
           <label className="f">{t("Unvan")}<span className="inp"><input name="title" defaultValue={s?.title} placeholder={t("Kozmetolog, Masöz…")} /></span></label>
           <label className="f">{t("Unvan (İngilizce)")}<span className="inp"><input name="title_en" defaultValue={s?.title_en} placeholder="Cosmetologist" /></span></label>
           <label className="f">{t("Unvan (Rusça)")}<span className="inp"><input name="title_ru" defaultValue={s?.title_ru} placeholder="Косметолог" /></span></label>
-          <label className="f">{t("Telefon")}<span className="inp"><input name="phone" defaultValue={s?.phone} /></span></label>
+          <PhoneInput name="phone" defaultValue={s?.phone} label={t("Telefon")} />
           <label className="f">{t("Renk")}<span className="inp"><input name="color" type="color" defaultValue={s?.color ?? "#5E9E6C"} /></span></label>
           <label className="f">{t("Diller (virgül)")}<span className="inp"><input name="languages" defaultValue={s?.languages.join(", ") ?? "tr"} /></span></label>
           <label className="f">{t("Ücret modeli")}<span className="inp"><select name="pay_model" defaultValue={s?.pay_model ?? "percent"}><option value="percent">{t("Ay sonu yüzde")}</option><option value="daily_prim">{t("Günlük prim")}</option><option value="fixed">{t("Sabit")}</option></select></span></label>
