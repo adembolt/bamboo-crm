@@ -77,7 +77,7 @@ export type Expense = {
 };
 export type Sale = {
   id: string; visit_id: string | null; customer_id: string | null; sale_date: string; subtotal: number; discount: number;
-  total: number; notes: string; created_by: string | null; created_at: string; dikidi_id: string | null;
+  total: number; notes: string; created_by: string | null; created_at: string; dikidi_id: string | null; visit_ref?: string | null;
 };
 export type SalePayment = { id: string; sale_id: string; method: PayMethod; amount: number; ref: string };
 export type SaleItem = {

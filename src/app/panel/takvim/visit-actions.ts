@@ -26,6 +26,8 @@ export async function getVisitDetail(visitId: string) {
     supabase.from("audit_log").select("action, diff, created_at, actor_id").eq("entity", "visit").eq("entity_id", visitId).order("created_at", { ascending: false }).limit(30),
     supabase.from("sales").select("id, total").eq("visit_id", visitId).maybeSingle(),
   ]);
+  // DIKIDI aynı ziyareti uzman başına ayrı satış tutar: diğer parçalar visit_ref ile bağlı
+  const { data: parts } = sale ? await supabase.from("sales").select("id, total").eq("visit_ref", visitId) : { data: [] };
   const { data: cforms } = cid ? await supabase.from("client_forms").select("id, form_key, form_date, status, visit_id").eq("customer_id", cid).order("form_date", { ascending: false }).limit(60) : { data: [] };
   const signed = await Promise.all((files ?? []).map(async (f) => {
     const { data } = await supabase.storage.from("visit-files").createSignedUrl(f.storage_path, 3600);
@@ -47,7 +49,7 @@ export async function getVisitDetail(visitId: string) {
     messages: msgs ?? [],
     files: signed,
     audit: (audit ?? []).map((a) => ({ ...a, actor: actors?.find((x) => x.id === a.actor_id)?.full_name ?? "" })),
-    sale: sale ? { id: sale.id, total: Number(sale.total) } : null,
+    sale: sale ? { id: sale.id, total: Number(sale.total) + (parts ?? []).reduce((s, p) => s + Number(p.total), 0), parts: 1 + (parts ?? []).length } : null,
     forms: (cforms ?? []).map((f) => ({ id: f.id, key: f.form_key, date: f.form_date, status: f.status, visitId: f.visit_id })),
   };
 }
