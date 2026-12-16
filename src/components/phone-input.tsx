@@ -40,7 +40,7 @@ export function PhoneInput(props: {
     if (!controlled || props.value === lastSent.current) return;
     const p = parseStored(props.value);
     lastSent.current = props.value ?? "";
-    setIso(p.iso); setNational(p.national); // eslint-disable-line react-hooks/set-state-in-effect
+    setIso(p.iso); setNational(p.national);
   }, [controlled, props.value]);
 
   const names = useMemo(() => { try { return new Intl.DisplayNames([lang], { type: "region" }); } catch { return null; } }, [lang]);
