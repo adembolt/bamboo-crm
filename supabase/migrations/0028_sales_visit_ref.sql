@@ -1,7 +1,7 @@
 -- DIKIDI bir ziyareti uzman başına ayrı satış olarak tutar. CRM'de bir ziyarete tek satış bağlanır
 -- (sales_one_per_visit: çift ödemeyi engeller). Aynı ziyaretin diğer DIKIDI satış parçaları visit_ref ile bağlanır:
 -- kasa ve maaş hesapları değişmez (parçalar zaten kasada sayılıyor), randevu kartı toplam ödemeyi gösterir.
-alter table public.sales add column if not exists visit_ref uuid references public.visits(id) on delete set null;
+alter table public.sales add column if not exists visit_ref uuid; -- yabancı anahtar YOK: visits→sales gömmesini belirsiz yapıyordu (0029)
 create index if not exists sales_visit_ref on public.sales (visit_ref) where visit_ref is not null;
 
 -- mevcut parçaları bağla: aynı müşteri + aynı gün, satışı olan (iptal edilmemiş) ziyaret
