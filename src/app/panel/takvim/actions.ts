@@ -5,6 +5,7 @@ import { localToIso, normalizePhone } from "@/lib/format";
 import type { VisitStatus } from "@/lib/database.types";
 import { getT } from "@/lib/i18n/server";
 import { pickResource } from "@/lib/resources";
+import { serverFlexPrice } from "@/lib/flex-price-server";
 
 type Result = { ok: true; visitId: string; itemId: string } | { ok: false; error: string };
 
@@ -104,7 +105,7 @@ export async function addVisitItem(input: NewItemInput): Promise<Result> {
       starts_at: startsAt,
       ends_at: endsAt,
       resource_id: room.resourceId,
-      price: input.price ?? Number(service.price),
+      price: input.price ?? (await serverFlexPrice(supabase, Number(service.price), { serviceId: service.id, staffId: input.staffId, date: input.date, time: input.startHHMM })),
       notes: input.notes ?? "",
       status: "confirmed",
     })
@@ -225,4 +226,34 @@ export async function findFreeSlots(input: { serviceId: string; staffId: string 
     out.push({ date, slots: r.slots });
   }
   return { ok: true as const, days: out };
+}
+
+/* ---- Rezerve zaman (DIKIDI "Reserve time"): uzmanın saatini renkli meşgul blok olarak kapatır.
+   Online randevu ve çakışma kontrolü bu blokları izin gibi dolu sayar; maaş/izin hesaplarına girmez. ---- */
+const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+export async function reserveTime(input: { staffId: string; date: string; start: string; end: string; note: string; color: string }) {
+  const { supabase } = await requireOps();
+  const t = await getT();
+  if (!input.staffId) return { ok: false as const, error: t("Uzman seçin.") };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || !HM_RE.test(input.start) || !HM_RE.test(input.end) || input.end <= input.start) return { ok: false as const, error: t("Saatleri kontrol edin.") };
+  const startsAt = localToIso(input.date, input.start), endsAt = localToIso(input.date, input.end);
+  const { count } = await supabase.from("visit_items").select("id", { count: "exact", head: true })
+    .eq("staff_id", input.staffId).neq("status", "cancelled").neq("status", "no_show").lt("starts_at", endsAt).gt("ends_at", startsAt);
+  const { error } = await supabase.from("staff_time_off").insert({
+    staff_id: input.staffId, starts_at: startsAt, ends_at: endsAt, kind: "reserved",
+    reason: input.note.trim().slice(0, 80) || "Rezerve", color: COLOR_RE.test(input.color) ? input.color : "",
+  });
+  if (error) return { ok: false as const, error: error.message };
+  revalidatePath("/panel/takvim");
+  return { ok: true as const, overlaps: count ?? 0 };
+}
+
+export async function deleteReserved(id: string) {
+  const { supabase } = await requireOps();
+  const { error } = await supabase.from("staff_time_off").delete().eq("id", id).eq("kind", "reserved");
+  if (error) return { ok: false as const, error: error.message };
+  revalidatePath("/panel/takvim");
+  return { ok: true as const };
 }

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { flexPrice, type PriceRule } from "@/lib/flex-price";
 import { t, pickName, type Lang } from "@/lib/booking/i18n";
 import { money, todayIso, addDays } from "@/lib/format";
 
@@ -8,7 +9,7 @@ type Svc = { id: string; category_id: string | null; name_tr: string; name_en: s
 type StaffLite = { id: string; full_name: string; title: string; color: string; languages: string[] };
 type Slot = { time: string; staffIds: string[] };
 
-export function BookingWizard(props: { lang: Lang; categories: Cat[]; services: Svc[]; staff: StaffLite[]; requiresApproval: boolean; maxDaysAhead: number; openDays: number[]; whatsapp: string }) {
+export function BookingWizard(props: { lang: Lang; categories: Cat[]; services: Svc[]; staff: StaffLite[]; requiresApproval: boolean; maxDaysAhead: number; openDays: number[]; whatsapp: string; priceRules?: PriceRule[] }) {
   const { lang, categories, services, staff } = props;
   const d = t(lang);
   const [step, setStep] = useState(0);
@@ -147,7 +148,7 @@ export function BookingWizard(props: { lang: Lang; categories: Cat[]; services: 
 
       {step === 3 && service && (
         <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-          <Summary service={service} lang={lang} d={d} extra={`${staffName(staffId)} · ${fmtDay(date).dm} ${time}`} />
+          <Summary service={service} lang={lang} d={d} extra={`${staffName(staffId)} · ${fmtDay(date).dm} ${time}`} price={flexPrice(Number(service.price), props.priceRules, { serviceId: service.id, staffId, date, time, online: true }).price} />
           <div className="grid grid-cols-2 gap-3">
             <label className="f">{d.firstName} *<span className="inp"><input value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} autoComplete="given-name" required /></span></label>
             <label className="f">{d.lastName}<span className="inp"><input value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} autoComplete="family-name" /></span></label>
@@ -177,11 +178,11 @@ export function BookingWizard(props: { lang: Lang; categories: Cat[]; services: 
   );
 }
 
-function Summary({ service, lang, d, extra }: { service: Svc; lang: Lang; d: ReturnType<typeof t>; extra?: string }) {
+function Summary({ service, lang, d, extra, price }: { service: Svc; lang: Lang; d: ReturnType<typeof t>; extra?: string; price?: number }) {
   return (
     <div className="rounded-xl bg-green-soft px-3 py-2 flex items-center gap-3">
       <div className="min-w-0 flex-1"><b className="block truncate">{pickName(service, lang)}</b><span className="text-xs text-muted">{d.duration}: {service.duration_min} {d.min}{extra ? ` · ${extra}` : ""}</span></div>
-      <div className="num font-bold">{money(service.price)}</div>
+      <div className="num font-bold text-right">{price !== undefined && price !== Number(service.price) ? <><s className="block text-xs text-muted font-normal">{money(service.price)}</s>{money(price)}</> : money(service.price)}</div>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { serverFlexPrice } from "@/lib/flex-price-server";
 import { requireOps } from "@/lib/auth";
 import { normalizePhone } from "@/lib/format";
 
@@ -27,7 +28,7 @@ export async function approveRequest(id: string) {
   }
   if (!visitId) return;
   const ends = new Date(new Date(r.starts_at).getTime() + (r.service.duration_min + r.service.buffer_min) * 60000).toISOString();
-  const { error } = await supabase.from("visit_items").insert({ visit_id: visitId, service_id: r.service.id, service_name: r.service.name_tr, staff_id: r.staff_id, starts_at: r.starts_at, ends_at: ends, price: Number(r.service.price), status: "confirmed" });
+  const { error } = await supabase.from("visit_items").insert({ visit_id: visitId, service_id: r.service.id, service_name: r.service.name_tr, staff_id: r.staff_id, starts_at: r.starts_at, ends_at: ends, price: await serverFlexPrice(supabase, Number(r.service.price), { serviceId: r.service.id, staffId: r.staff_id, date: istDate(r.starts_at), time: istTime(r.starts_at), online: true }), status: "confirmed" });
   if (error) return;
   await supabase.from("booking_requests").update({ status: "approved", visit_id: visitId }).eq("id", id);
   revalidatePath("/panel/online"); revalidatePath("/panel/takvim"); revalidatePath("/panel");
@@ -38,3 +39,7 @@ export async function rejectRequest(id: string) {
   await supabase.from("booking_requests").update({ status: "rejected" }).eq("id", id);
   revalidatePath("/panel/online"); revalidatePath("/panel");
 }
+
+/** UTC zaman damgasından İstanbul tarihi / saati (esnek fiyat kuralı için) */
+function istDate(iso: string) { return new Date(new Date(iso).getTime() + 3 * 3600000).toISOString().slice(0, 10); }
+function istTime(iso: string) { return new Date(new Date(iso).getTime() + 3 * 3600000).toISOString().slice(11, 16); }

@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { serverFlexPrice } from "@/lib/flex-price-server";
 import { createHash } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getSlots } from "@/lib/booking/availability";
@@ -73,7 +74,7 @@ export async function POST(req: NextRequest) {
     }
     if (svc && visitId) {
       const ends = new Date(new Date(startsAt).getTime() + (svc.duration_min + svc.buffer_min) * 60000).toISOString();
-      const { error: itemErr } = await db.from("visit_items").insert({ visit_id: visitId, service_id: svc.id, service_name: svc.name_tr, staff_id: staffId, starts_at: startsAt, ends_at: ends, price: Number(svc.price), status: "confirmed" });
+      const { error: itemErr } = await db.from("visit_items").insert({ visit_id: visitId, service_id: svc.id, service_name: svc.name_tr, staff_id: staffId, starts_at: startsAt, ends_at: ends, price: await serverFlexPrice(db, Number(svc.price), { serviceId: svc.id, staffId, date: b.date, time: b.time, online: true }), status: "confirmed" });
       if (!itemErr) {
         await db.from("booking_requests").update({ status: "approved", visit_id: visitId }).eq("id", reqRow.id);
         return Response.json({ ok: true, confirmed: true });

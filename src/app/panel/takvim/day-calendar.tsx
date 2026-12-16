@@ -16,6 +16,8 @@ import { useT, useLang } from "@/lib/i18n/client";
 import { localName, staffTitle } from "@/lib/i18n/core";
 import { DayHoursEditor, type DayHoursTarget } from "./day-hours-editor";
 import { weekdayOf, workWindows, offBlocks, offHours, isWorking, type SchedRow, type DayHourRow } from "@/lib/schedule";
+import { ReserveDialog, ReservedInfo, RESERVE_COLORS, type ReserveTarget, type ReservedBlock } from "./reserve-dialog";
+import type { PriceRule } from "@/lib/flex-price";
 
 type ServiceLite = { id: string; category_id: string | null; code: string | null; name_tr: string; name_en: string; name_ru?: string | null; duration_min: number; buffer_min: number; price: number; kind: string };
 type CategoryLite = { id: string; name_tr: string; name_en?: string | null; name_ru?: string | null; sort_order: number; color: string };
@@ -45,7 +47,9 @@ export function DayCalendar(props: {
   week?: { dates: string[]; staffId: string };
   staff: Staff[];
   items: DayItem[];
-  timeOff: { staff_id: string; starts_at: string; ends_at: string; reason: string }[];
+  timeOff: { id?: string; staff_id: string; starts_at: string; ends_at: string; reason: string; kind?: string; color?: string }[];
+  /** esnek fiyat kuralları (randevu penceresinde fiyatı otomatik ayarlar) */
+  priceRules?: PriceRule[];
   schedules: SchedRow[];
   dayHours: DayHourRow[];
   settings: { open_time: string; close_time: string; slot_minutes: number };
@@ -169,6 +173,8 @@ export function DayCalendar(props: {
     try { localStorage.setItem("bamboo-cal-hidden-staff", JSON.stringify([...next])); } catch {}
   }
   function toggleStaff(id: string) { const n = new Set(hidden); if (n.has(id)) n.delete(id); else n.add(id); persistHidden(n); }
+  const [reserve, setReserve] = useState<ReserveTarget | null>(null);
+  const [reservedOpen, setReservedOpen] = useState<ReservedBlock | null>(null);
   const [draft, setDraft] = useState<{ staffId: string | null; startHHMM: string; date?: string; visitId?: string; customer?: PickedCustomer; serviceId?: string } | null>(props.newDraft ? { ...props.newDraft, date: props.date } : null);
   /** + düğmesi: ilk çalışan uzman, bugünse bir sonraki çeyrek saat, değilse mesai başı */
   const quickDraft = () => {
@@ -369,6 +375,18 @@ export function DayCalendar(props: {
               {col.staffId && hoursFor(col.staffId, col.date).o.map((o) => {
                 const a = Math.max(openMin, o.a), b = Math.min(closeMin, o.b);
                 if (b <= a) return null;
+                if (o.kind === "reserved" && o.id) {
+                  const c = o.color || RESERVE_COLORS[0];
+                  return (
+                    <button key={`r${o.id}`} type="button" data-item
+                      onClick={() => setReservedOpen({ id: o.id!, staffName: col.name, date: col.date, a: o.a, b: o.b, reason: o.reason, color: c })}
+                      className="absolute left-1 right-1 rounded-lg text-left text-[11px] font-semibold px-2 py-1 overflow-hidden z-[4] border"
+                      title={`${o.reason || t("Rezerve")} · ${hhmm(o.a)}–${hhmm(o.b)}`}
+                      style={{ top: (a - openMin) * ppm, height: Math.max(18, (b - a) * ppm - 2), borderColor: c, color: "var(--ink)", background: `repeating-linear-gradient(135deg, color-mix(in srgb, ${c} 38%, var(--surface)) 0 7px, color-mix(in srgb, ${c} 22%, var(--surface)) 7px 14px)` }}>
+                      ⛔ {o.reason && o.reason !== "Rezerve" ? o.reason : t("Rezerve")} <span className="num opacity-70">{hhmm(o.a)}–{hhmm(o.b)}</span>
+                    </button>
+                  );
+                }
                 return <div key={`o${o.a}`} className="absolute left-0 right-0 pointer-events-none text-[11px] font-semibold text-muted px-2 py-1" style={{ top: (a - openMin) * ppm, height: (b - a) * ppm, background: "repeating-linear-gradient(135deg, color-mix(in srgb, var(--muted) 18%, transparent) 0 6px, color-mix(in srgb, var(--muted) 8%, transparent) 6px 12px)" }}>{o.reason ? t(o.reason) : t("Müsait değil")}</div>;
               })}
               {drag?.active && drag.mode === "move" && drag.curStaff === col.staffId && drag.curDate === col.date && (
@@ -402,11 +420,12 @@ export function DayCalendar(props: {
                       borderColor: isMobile ? "transparent" : col.color, borderLeftWidth: isMobile ? 0 : 4,
                       color: isMobile && it.status !== "no_show" && !it.visit.color ? "var(--sage-ink)" : undefined,
                     }}
-                    title={[`${c ? fullName(c) : t("Müşteri yok")}${c?.phone ? " · " + c.phone : ""}`, `${fmtTime(it.starts_at)}–${fmtTime(it.ends_at)} · ${svcName(it)}`, `${t(STATUS_LABEL[it.status])}${it.price ? " · " + money(Number(it.price) - Number(it.discount || 0)) : ""}`, it.visit.notes || it.notes || ""].filter(Boolean).join("\n")}
+                    title={[`${it.first_visit ? "★ " + t("Yeni müşteri") + " · " : ""}${c ? fullName(c) : t("Müşteri yok")}${c?.phone ? " · " + c.phone : ""}`, `${fmtTime(it.starts_at)}–${fmtTime(it.ends_at)} · ${svcName(it)}`, `${t(STATUS_LABEL[it.status])}${it.price ? " · " + money(Number(it.price) - Number(it.discount || 0)) : ""}`, it.visit.notes || it.notes || ""].filter(Boolean).join("\n")}
                   >
                     {isMobile && hh < 40 ? (
                       <div className="text-[12.5px] leading-tight flex items-center gap-1 min-w-0">
                         <span className="num opacity-90 flex-none">{fmtTime(it.starts_at)}</span>
+                        {it.first_visit && <NewBadge t={t} />}
                         <b className="truncate">{c ? fullName(c) : t("Müşteri yok")}</b>
                       </div>
                     ) : isMobile ? <>
@@ -418,13 +437,14 @@ export function DayCalendar(props: {
                           <StatusDot status={it.status} t={t} />
                         </span>
                       </div>
-                      <div className={`text-[15px] font-semibold leading-tight ${hh >= 70 ? "line-clamp-2 break-words" : "truncate"}`}>{c ? fullName(c) : t("Müşteri yok")}</div>
+                      <div className={`text-[15px] font-semibold leading-tight ${hh >= 70 ? "line-clamp-2 break-words" : "truncate"}`}>{it.first_visit && <NewBadge t={t} />} {c ? fullName(c) : t("Müşteri yok")}</div>
                       {c?.phone && hh >= 52 && <div className="text-[12.5px] num leading-tight truncate opacity-90">{c.phone}</div>}
                       {hh >= 70 && <div className={`text-[12.5px] leading-tight opacity-90 break-words ${hh >= 130 ? "line-clamp-5" : hh >= 100 ? "line-clamp-3" : "line-clamp-1"}`}>{svcName(it)}</div>}
                     </> : <>
                     <div className="text-[12px] font-bold leading-tight flex items-start gap-1 min-w-0">
                       <StatusDot status={it.status} t={t} />
                       <span className={hh >= 56 ? "line-clamp-2 break-words" : "truncate"}>{c ? fullName(c) : t("Müşteri yok")}</span>
+                      {it.first_visit && <NewBadge t={t} />}
                     </div>
                     <div className="text-[11px] num leading-tight truncate opacity-80">
                       {isDragged && drag.mode === "resize" ? `${fmtTime(it.starts_at)}–${hhmm(a + drag.curDur)} · ${duration(drag.curDur, lang)}` : `${fmtTime(it.starts_at)}–${fmtTime(it.ends_at)}`}
@@ -508,6 +528,7 @@ export function DayCalendar(props: {
           categories={props.categories}
           staffServices={props.staffServices}
           overrides={props.overrides}
+          priceRules={props.priceRules}
           openTime={hhmm(openMin)}
           closeTime={hhmm(Math.min(closeMin, 1439))}
           canWrite={canWrite}
@@ -541,6 +562,8 @@ export function DayCalendar(props: {
         </Modal>
       )}
 
+      {reserve && <ReserveDialog target={reserve} staff={staff} onClose={() => setReserve(null)} onNotice={(m) => setMenuErr(m)} />}
+      {reservedOpen && <ReservedInfo block={reservedOpen} canWrite={canWrite} onClose={() => setReservedOpen(null)} />}
       {hoursEdit && <DayHoursEditor key={`${hoursEdit.staffId}${hoursEdit.date}`} target={hoursEdit} onClose={() => setHoursEdit(null)} />}
 
       {draft && (
@@ -554,10 +577,12 @@ export function DayCalendar(props: {
           categories={props.categories}
           staffServices={props.staffServices}
           overrides={props.overrides}
+          priceRules={props.priceRules}
           openTime={hhmm(openMin)}
           closeTime={hhmm(Math.min(closeMin, 1439))}
           canWrite={canWrite}
           onClose={() => setDraft(null)}
+          onReserve={canWrite ? () => { const d0 = draft; setDraft(null); setReserve({ staffId: d0.staffId, date: d0.date ?? date, start: d0.startHHMM }); } : undefined}
         />
       )}
     </div>
@@ -593,6 +618,10 @@ const STATUS_STYLE: Record<string, { ch: string; bg: string; fg: string }> = {
   no_show: { ch: "✕", bg: "var(--bad-bg)", fg: "var(--bad)" },
   cancelled: { ch: "–", bg: "var(--sunk)", fg: "var(--muted)" },
 };
+/** DIKIDI "New customer": müşterinin ilk randevusu */
+function NewBadge({ t }: { t: (s: string) => string }) {
+  return <span title={t("Yeni müşteri — ilk randevusu")} className="flex-none inline-block rounded px-1 text-[9px] font-black uppercase tracking-wide leading-[14px] align-middle" style={{ background: "var(--warn)", color: "#fff" }}>{t("Yeni")}</span>;
+}
 function StatusDot({ status, t }: { status: string; t: (s: string) => string }) {
   const st = STATUS_STYLE[status] ?? STATUS_STYLE.confirmed;
   return <span title={t(STATUS_LABEL[status] ?? status)} aria-label={t(STATUS_LABEL[status] ?? status)} className="flex-none w-3.5 h-3.5 mt-px rounded-full grid place-items-center text-[9px] font-black leading-none" style={{ background: st.bg, color: st.fg }}>{st.ch}</span>;

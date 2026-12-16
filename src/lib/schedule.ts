@@ -5,7 +5,7 @@
 import { minutesOfDay } from "./format";
 
 export type SchedRow = { staff_id: string; weekday: number; start_time: string; end_time: string };
-export type OffRow = { staff_id: string; starts_at: string; ends_at: string; reason?: string };
+export type OffRow = { id?: string; staff_id: string; starts_at: string; ends_at: string; reason?: string; kind?: string; color?: string };
 
 export const toMin = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + (m || 0); };
 
@@ -25,13 +25,13 @@ export function workWindows(staffId: string, weekday: number, schedules: SchedRo
 }
 
 /** O güne düşen izin blokları (dakika), çok günlük izinler gün başı/sonuna kırpılır */
-export function offBlocks(staffId: string, isoDate: string, offs: OffRow[]): { a: number; b: number; reason: string }[] {
+export function offBlocks(staffId: string, isoDate: string, offs: OffRow[]): { a: number; b: number; reason: string; id?: string; kind: string; color: string }[] {
   const dayStart = new Date(`${isoDate}T00:00:00+03:00`).getTime(), dayEnd = dayStart + 24 * 60 * 60000;
   return offs.filter((o) => o.staff_id === staffId).flatMap((o) => {
     const s = new Date(o.starts_at).getTime(), e = new Date(o.ends_at).getTime();
     if (e <= dayStart || s >= dayEnd) return [];
     const a = s <= dayStart ? 0 : minutesOfDay(o.starts_at), b = e >= dayEnd ? 1440 : minutesOfDay(o.ends_at);
-    return b > a ? [{ a, b, reason: o.reason ?? "" }] : [];
+    return b > a ? [{ a, b, reason: o.reason ?? "", id: o.id, kind: o.kind ?? "off", color: o.color ?? "" }] : [];
   });
 }
 

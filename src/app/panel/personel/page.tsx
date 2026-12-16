@@ -17,7 +17,7 @@ export default async function StaffPage() {
     supabase.from("service_categories").select("id, name_tr, name_en, name_ru, sort_order").eq("is_active", true).order("sort_order"),
     supabase.from("staff_services").select("staff_id, service_id"),
     supabase.from("staff_schedules").select("staff_id, weekday, start_time, end_time"),
-    supabase.from("staff_time_off").select("id, staff_id, starts_at, ends_at, reason").gte("ends_at", localToIso(addDays(todayIso(), -30), "00:00")).order("starts_at"),
+    supabase.from("staff_time_off").select("id, staff_id, starts_at, ends_at, reason").eq("kind", "off").gte("ends_at", localToIso(addDays(todayIso(), -30), "00:00")).order("starts_at"),
     supabase.from("settings").select("open_time, close_time, open_days").eq("id", 1).single(),
     canManage ? supabase.from("staff_pay_schemes").select("*") : Promise.resolve({ data: [] }),
   ]);
