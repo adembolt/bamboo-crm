@@ -82,5 +82,16 @@ const d: Record<string, [string, string]> = {
   "Uzman seçin.": ["Select a staff member.", "Выберите сотрудника."],
   // yeni müşteri
   "Yeni müşteri — ilk randevusu": ["New customer — first appointment", "Новый клиент — первая запись"],
+  // günün özeti (DIKIDI "Сводка за день")
+  "Günün özeti": ["Daily summary", "Сводка за день"],
+  "Kasaya giren": ["Money received", "Поступило денег"],
+  "Kart ve diğer": ["Card and other", "Безналичными"],
+  "Toplam tutar": ["Total amount", "На сумму"],
+  "Ödemesi alınan": ["Paid visits", "Визит оформлен"],
+  "Düzenli": ["Regular", "Постоянные"],
+  "Tekrar gelen": ["Returning", "Повторные"],
+  "Vardiyadaki personel": ["Staff on shift", "Сотрудников в смене"],
+  "Doluluk": ["Occupancy", "Заполняемость"],
+  "{n} adet": ["{n} pcs", "{n} шт."],
 };
 export default d;
