@@ -44,6 +44,9 @@ export default async function CustomerPage({ params }: PageProps<"/panel/musteri
     supabase.from("referral_offers").select("invitee_discount").eq("is_active", true).order("created_at").limit(1).maybeSingle(),
     supabase.from("customers").select("id", { count: "exact", head: true }).eq("referred_by", id),
   ]);
+  // müşterinin aldığı ürünler (krem, ev bakım ürünleri)
+  const { data: boughtRaw } = await supabase.from("sale_items").select("id, name, qty, total, sale:sales!inner(sale_date, customer_id)").eq("kind", "product").eq("sale.customer_id", id).limit(200);
+  const bought = (boughtRaw ?? []).map((b) => ({ id: b.id, name: b.name, qty: Number(b.qty), total: Number(b.total), date: (Array.isArray(b.sale) ? b.sale[0] : b.sale)?.sale_date ?? "" })).sort((a, b) => b.date.localeCompare(a.date));
   if (!c) notFound();
   // fotoğraflar için geçici imzalı bağlantılar (özel depolama)
   const [ph, vf] = await Promise.all([
@@ -121,6 +124,13 @@ export default async function CustomerPage({ params }: PageProps<"/panel/musteri
             </section>
           )}
           <section className="panel grid gap-2">
+            <h2 className="text-lg font-bold">{t("Aldığı ürünler")}</h2>
+            {!bought.length && <p className="text-sm text-muted">{t("Henüz ürün almadı.")}</p>}
+            {bought.map((b) => (
+              <div key={b.id} className="text-sm grid grid-cols-[auto_1fr_auto_auto] gap-3"><span className="num text-muted">{fmtDate(b.date)}</span><span className="truncate">{b.name}</span><span className="num text-muted">× {b.qty}</span><span className="num">{money(b.total)}</span></div>
+            ))}
+          </section>
+          <section className="panel grid gap-2">
             <h2 className="text-lg font-bold">{t("Ziyaret geçmişi")}</h2>
             {!vis.length && <p className="text-sm text-muted">{t("Henüz ziyaret yok.")}</p>}
             {vis.map((v) => {
@@ -134,7 +144,7 @@ export default async function CustomerPage({ params }: PageProps<"/panel/musteri
                     <span className="ml-auto num font-bold">{money(Math.round(sub * (1 - Number(v.discount_percent) / 100)))}</span>
                   </div>
                   {items.map((i) => (
-                    <div key={i.id} className="text-sm grid grid-cols-[auto_1fr_auto] gap-2"><span className="num text-muted">{fmtTime(i.starts_at)}</span><span className="truncate">{i.service_name} <span className="text-muted">· {i.staff?.full_name ?? "—"}</span></span><span className="num">{money(Number(i.price) - Number(i.discount))}</span></div>
+                    <div key={i.id} className={`text-sm grid grid-cols-[auto_1fr_auto] gap-2 ${i.status === "cancelled" && v.status !== "cancelled" ? "text-muted line-through" : ""}`} title={i.status === "cancelled" ? t("İptal") : undefined}><span className="num text-muted">{fmtTime(i.starts_at)}</span><span className="truncate">{i.service_name} <span className="text-muted">· {i.staff?.full_name ?? "—"}</span></span><span className="num">{money(Number(i.price) - Number(i.discount))}</span></div>
                   ))}
                   {v.notes && <p className="text-xs text-muted">{v.notes}</p>}
                 </div>

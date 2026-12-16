@@ -28,6 +28,9 @@ export async function getVisitDetail(visitId: string) {
   ]);
   // DIKIDI aynı ziyareti uzman başına ayrı satış tutar: diğer parçalar visit_ref ile bağlı
   const { data: parts } = sale ? await supabase.from("sales").select("id, total").eq("visit_ref", visitId) : { data: [] };
+  // ödemeyle birlikte satılan ürünler (krem vb.)
+  const saleIds = sale ? [sale.id, ...(parts ?? []).map((p) => p.id)] : [];
+  const { data: prods } = saleIds.length ? await supabase.from("sale_items").select("name, qty, total").in("sale_id", saleIds).eq("kind", "product") : { data: [] };
   const { data: cforms } = cid ? await supabase.from("client_forms").select("id, form_key, form_date, status, visit_id").eq("customer_id", cid).order("form_date", { ascending: false }).limit(60) : { data: [] };
   const signed = await Promise.all((files ?? []).map(async (f) => {
     const { data } = await supabase.storage.from("visit-files").createSignedUrl(f.storage_path, 3600);
@@ -50,6 +53,7 @@ export async function getVisitDetail(visitId: string) {
     files: signed,
     audit: (audit ?? []).map((a) => ({ ...a, actor: actors?.find((x) => x.id === a.actor_id)?.full_name ?? "" })),
     sale: sale ? { id: sale.id, total: Number(sale.total) + (parts ?? []).reduce((s, p) => s + Number(p.total), 0), parts: 1 + (parts ?? []).length } : null,
+    products: (prods ?? []).map((p) => ({ name: p.name, qty: Number(p.qty), total: Number(p.total) })),
     forms: (cforms ?? []).map((f) => ({ id: f.id, key: f.form_key, date: f.form_date, status: f.status, visitId: f.visit_id })),
   };
 }
@@ -72,7 +76,8 @@ export async function saveVisit(input: SaveVisitInput) {
   if (!lines.length) return { ok: false as const, error: t("En az bir hizmet olmalı.") };
   for (const l of lines) if (!/^\d{2}:\d{2}$/.test(l.time) || !(l.duration > 0)) return { ok: false as const, error: t("Saat ve süre geçerli olmalı.") };
 
-  const { data: before } = await supabase.from("visits").select("visit_date, status, customer_id, notes, color, items:visit_items(id, service_name, staff_id, starts_at, price, discount)").eq("id", input.visitId).single();
+  const { data: before } = await supabase.from("visits").select("visit_date, status, customer_id, notes, color, items:visit_items(id, service_name, staff_id, starts_at, price, discount, status)").eq("id", input.visitId).single();
+  const liveBefore = (before?.items ?? []).filter((i) => i.status !== "cancelled" || before?.status === "cancelled");
   if (!before) return { ok: false as const, error: t("Ziyaret bulunamadı.") };
 
   const { error: ve } = await supabase.from("visits").update({
@@ -86,8 +91,10 @@ export async function saveVisit(input: SaveVisitInput) {
   const order = lines.map((l, i) => ({ l, i })).sort((a, b) => a.l.time.localeCompare(b.l.time));
   const lastIdx = order[order.length - 1].i;
   const keep = new Set(lines.filter((l) => l.id).map((l) => l.id!));
-  const removed = (before.items ?? []).filter((i) => !keep.has(i.id)).map((i) => i.id);
-  if (removed.length) await supabase.from("visit_items").delete().in("id", removed);
+  // Kartta ✕ ile kaldırılan hizmet silinmez, "İptal" olarak kalır (geçmişte ve raporlarda görünsün)
+  const removedItems = liveBefore.filter((i) => !keep.has(i.id));
+  const removed = removedItems.map((i) => i.id);
+  if (removed.length) await supabase.from("visit_items").update({ status: "cancelled" }).in("id", removed);
   // Önce mevcut kalemleri geçici olarak çakışma kontrolü dışına al (yer değiştirmelerde birbirleriyle çakışmasın)
   if (keep.size) await supabase.from("visit_items").update({ status: "cancelled" }).in("id", [...keep]);
   const itemStatus: VisitStatus = input.status === "cancelled" ? "cancelled" : input.status;
@@ -116,10 +123,10 @@ export async function saveVisit(input: SaveVisitInput) {
   if (before.status !== input.status) changes.push(`durum: ${ST[before.status] ?? before.status} → ${ST[input.status] ?? input.status}`);
   if ((before.notes ?? "") !== input.notes) changes.push("yorum değişti");
   if (before.customer_id !== (input.isAnonymous ? null : input.customerId)) changes.push("müşteri değişti");
-  const bItems = (before.items ?? []).map((i) => `${HHMM(i.starts_at)} ${i.service_name} ${Number(i.price) - Number(i.discount)}`).sort().join(" | ");
+  const bItems = liveBefore.map((i) => `${HHMM(i.starts_at)} ${i.service_name} ${Number(i.price) - Number(i.discount)}`).sort().join(" | ");
   const aItems = lines.map((l) => `${l.time} ${l.serviceName} ${l.price - l.discount}`).sort().join(" | ");
   if (bItems !== aItems) changes.push(`hizmetler: ${aItems}`);
-  if (removed.length) changes.push(`${removed.length} kalem silindi`);
+  if (removed.length) changes.push(`iptal edilen hizmet: ${removedItems.map((i) => `${HHMM(i.starts_at)} ${i.service_name}`).join(", ")}`);
   if (changes.length) await audit("güncellendi", input.visitId, changes);
 
   revalidatePath("/panel/takvim"); revalidatePath("/panel");
