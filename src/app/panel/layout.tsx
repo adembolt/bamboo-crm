@@ -3,6 +3,7 @@ import { requireSession } from "@/lib/auth";
 import { BambooLogo } from "@/components/logo";
 import { UpdateBanner } from "@/components/update-banner";
 import { Nav } from "@/components/nav";
+import { RefreshButton } from "@/components/refresh-button";
 import { MobileShell } from "@/components/mobile-shell";
 import { logout } from "@/app/login/actions";
 import { LangProvider } from "@/lib/i18n/client";
@@ -23,6 +24,7 @@ export default async function PanelLayout({ children }: LayoutProps<"/panel">) {
             <div className="text-[11px] text-muted">Beauty &amp; Wellness</div>
           </div>
         </Link>
+        <RefreshButton className="hidden md:flex" />
         <Nav />
         <form action={logout} className="md:mt-auto md:px-2 ml-auto md:ml-0">
           <div className="hidden md:block text-xs text-muted mb-1 truncate" title={user.email ?? ""}>
@@ -34,6 +36,7 @@ export default async function PanelLayout({ children }: LayoutProps<"/panel">) {
         </form>
       </aside>
       <MobileShell drawer={<>
+        <RefreshButton />
         <Nav vertical />
         <form action={logout} className="grid gap-2 border-t border-line pt-3 px-1">
           <div className="text-xs text-muted truncate">{profile?.full_name || user.email}</div>
