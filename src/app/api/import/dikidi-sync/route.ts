@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
-import { localToIso, normalizePhone } from "@/lib/format";
+import { localToIso, normalizePhone, dikidiStaffName } from "@/lib/format";
 import type { PayMethod, VisitStatus } from "@/lib/database.types";
 
 /* Günlük DIKIDI eşitlemesi. DIKIDI sekmesinde çalışan /dikidi-sync.js çağırır (app_secrets.import_token).
@@ -50,6 +50,7 @@ export async function POST(req: NextRequest) {
   const { data: staff } = await db.from("staff").select("id, full_name, dikidi_master_id");
   const staffByMaster = new Map((staff ?? []).filter((s) => s.dikidi_master_id).map((s) => [String(s.dikidi_master_id), s.id]));
   const staffByName = new Map((staff ?? []).map((s) => [sortedName(s.full_name), s.id]));
+  const staffNameById = new Map((staff ?? []).map((s) => [s.id, s.full_name]));
   const findStaff = (name: string | null | undefined) => {
     if (!name) return null;
     const k = sortedName(name);
@@ -301,7 +302,7 @@ export async function POST(req: NextRequest) {
           const vi = !productId ? visitItems.find((i) => (!staffId || i.staff_id === staffId) && (code ? i.service_name.startsWith(code) || norm(i.service_name).includes(norm(l.name).slice(5, 25)) : norm(i.service_name) === norm(l.name))) : undefined;
           return {
             kind: (productId ? "product" : "service") as "product" | "service", product_id: productId, visit_item_id: vi?.id ?? null, name: l.name.slice(0, 200),
-            staff_id: staffId, staff_name: l.master ?? "", qty: 1, unit_price: Math.round((l.income + l.disc) * 100) / 100, discount: Math.round(l.disc * 100) / 100,
+            staff_id: staffId, staff_name: (staffId ? staffNameById.get(staffId) : null) ?? dikidiStaffName(l.master), qty: 1, unit_price: Math.round((l.income + l.disc) * 100) / 100, discount: Math.round(l.disc * 100) / 100,
             total: Math.round(l.income * 100) / 100, material_cost: Math.round((l.mat || 0) * 100) / 100, dikidi_pay: Math.round((l.salary || 0) * 100) / 100,
           };
         });

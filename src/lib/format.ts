@@ -78,6 +78,13 @@ export function initials(first: string, last: string) {
   return ((first[0] ?? "") + (last[0] ?? "")).toUpperCase();
 }
 
+/** DIKIDI personel adlarını "Soyad Ad" sırasıyla verir; CRM'de her yerde "Ad Soyad" kullanılır.
+    İki ve daha çok kelimede ilk kelime (soyad) sona alınır: "Bilmez Adem" → "Adem Bilmez". Tek kelime aynen kalır. */
+export function dikidiStaffName(s: string | null | undefined) {
+  const parts = (s ?? "").trim().split(/\s+/).filter(Boolean);
+  return parts.length > 1 ? [...parts.slice(1), parts[0]].join(" ") : parts.join(" ");
+}
+
 export function fullName(c: { first_name: string; last_name: string }) {
   return `${c.first_name} ${c.last_name}`.trim();
 }

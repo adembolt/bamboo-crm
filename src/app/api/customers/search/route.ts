@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
   if (!user) return new Response("Unauthorized", { status: 401 });
 
   const query = applyCustomerSearch(supabase.from("customers").select("id, first_name, last_name, phone").limit(12), q);
-  const { data, error } = await query.order("last_name");
+  const { data, error } = await query.order("first_name").order("last_name");
   if (error) return new Response(error.message, { status: 500 });
   return Response.json(data ?? []);
 }

@@ -40,6 +40,9 @@ export async function POST(req: NextRequest) {
     db.from("customers").select("id, phone, first_name, last_name"),
   ]);
   const staffByName = new Map((staff ?? []).map((s) => [norm(s.full_name), s.id]));
+  // "Soyad Ad" ↔ "Ad Soyad": kelime sırasından bağımsız eşleşme
+  const sortedKey = (x: string) => norm(x).split(" ").filter(Boolean).sort().join(" ");
+  for (const s of staff ?? []) staffByName.set(sortedKey(s.full_name), s.id);
   const svcByCode = new Map((services ?? []).filter((s) => s.code).map((s) => [s.code as string, s]));
   const custByPhone = new Map<string, string>();
   for (const c of customers ?? []) { const d = digits(c.phone); if (d) custByPhone.set(d, c.id); }
@@ -69,7 +72,7 @@ export async function POST(req: NextRequest) {
     for (const line of svcLines) { if (/^\d{4}\s/.test(line)) svcParts.push(...line.split(/,\s*(?=\d{4}\s)/)); else notes.push(line); }
     if (!phoneD && r.price == null && !svcParts.length) { report.skipped++; continue; } // kişisel not / blok
 
-    const staffId = staffByName.get(norm(r.staff ?? "")) ?? null;
+    const staffId = staffByName.get(norm(r.staff ?? "")) ?? staffByName.get(sortedKey(r.staff ?? "")) ?? null;
     if (!staffId && r.staff) report.unmatchedStaff.add(r.staff);
 
     const startMin = +r.start.slice(0, 2) * 60 + +r.start.slice(3), endMin0 = +r.end.slice(0, 2) * 60 + +r.end.slice(3);
