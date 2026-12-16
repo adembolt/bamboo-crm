@@ -84,7 +84,7 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
       const svc = dr.serviceId ? services.find((x) => x.id === dr.serviceId) : undefined;
       const ov = svc && dr.staffId ? props.overrides?.[`${dr.staffId}:${svc.id}`] : undefined;
       const blank = { ok: true as const, visit: { id: "", date: dr.date, status: "confirmed" as VisitStatus, source: "salon", notes: "", color: "", isAnonymous: false, remindOffsets: [1440], remindConfirm: true, reviewRequest: "auto", promoCode: "", createdAt: new Date().toISOString() },
-        customer: null, items: [], history: [], messages: [], files: [], audit: [], sale: null, forms: [] } as unknown as Detail;
+        customer: null, items: [], history: [], messages: [], files: [], audit: [], sale: null, products: [], forms: [] } as unknown as Detail;
       setD(blank);
       if (!resetForm) return;
       const fp = svc ? flexPrice(Number(ov?.p ?? svc.price), props.priceRules, { serviceId: svc.id, staffId: dr.staffId, date: dr.date, time: dr.time }) : null;
@@ -308,6 +308,17 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
             {!locked ? <button type="button" className="btn ghost sm" onClick={addLine}>{t("+ Hizmet ekle")}</button> : <span />}
             <span className="text-sm">{t("Toplam")} <b className="font-display text-xl num ml-1">{money(total)}</b></span>
           </div>
+          {!!d?.products?.length && (
+            <div className="grid gap-1 border-t border-line pt-2">
+              <span className="text-xs font-semibold text-muted">{t("Ürünler")}</span>
+              {d.products.map((p, k) => (
+                <div key={k} className="text-sm grid grid-cols-[1fr_auto_auto] gap-3"><span className="truncate">{p.name}</span><span className="num text-muted">× {p.qty}</span><span className="num text-right">{money(p.total)}</span></div>
+              ))}
+              <div className="flex justify-end">
+                <span className="text-sm">{t("Genel toplam")} <b className="font-display text-xl num ml-1">{money(total + d.products.reduce((s, p) => s + p.total, 0))}</b></span>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Promo + mola */}
