@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { PhoneInput } from "@/components/phone-input";
 import { fullName, initials } from "@/lib/format";
 import { useT } from "@/lib/i18n/client";
 
@@ -68,7 +69,7 @@ export function CustomerPicker(props: {
         <div className="grid grid-cols-2 gap-2">
           <label className="f">{tr("Ad")}<span className="inp"><input value={nc.first_name} onChange={(e) => setNc({ ...nc, first_name: e.target.value })} autoFocus /></span></label>
           <label className="f">{tr("Soyad")}<span className="inp"><input value={nc.last_name} onChange={(e) => setNc({ ...nc, last_name: e.target.value })} /></span></label>
-          <label className="f col-span-2">{tr("Telefon")}<span className="inp"><input inputMode="tel" placeholder="+90 5xx…" value={nc.phone} onChange={(e) => setNc({ ...nc, phone: e.target.value })} /></span></label>
+          <PhoneInput label={tr("Telefon")} className="col-span-2" value={nc.phone} onChange={(v) => setNc({ ...nc, phone: v })} />
         </div>
       )}
     </div>

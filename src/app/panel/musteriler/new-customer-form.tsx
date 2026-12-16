@@ -1,5 +1,6 @@
 "use client";
 import { useState, useActionState } from "react";
+import { PhoneInput } from "@/components/phone-input";
 import { createCustomer } from "./actions";
 import { useT } from "@/lib/i18n/client";
 
@@ -13,7 +14,7 @@ export function NewCustomerForm() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <label className="f">{t("Ad")} *<span className="inp"><input name="first_name" required autoFocus /></span></label>
         <label className="f">{t("Soyad")}<span className="inp"><input name="last_name" /></span></label>
-        <label className="f">{t("Telefon")}<span className="inp"><input name="phone" inputMode="tel" placeholder="+90 5xx…" /></span></label>
+        <PhoneInput name="phone" label={t("Telefon")} />
         <label className="f">{t("Dil")}<span className="inp"><select name="locale" defaultValue="tr"><option value="tr">Türkçe</option><option value="en">English</option><option value="ru">Русский</option><option value="de">Deutsch</option></select></span></label>
         <label className="f">{t("Doğum günü")}<span className="inp"><input name="birth_date" type="date" /></span></label>
         <label className="f">{t("Kaynak")}<span className="inp"><select name="source" defaultValue=""><option value="">—</option><option value="instagram">Instagram</option><option value="google">Google</option><option value="hotel">{t("Otel")}</option><option value="referral">{t("Tavsiye")}</option><option value="walk_in">{t("Yoldan geçen")}</option><option value="whatsapp">WhatsApp</option></select></span></label>

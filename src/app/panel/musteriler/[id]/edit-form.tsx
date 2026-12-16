@@ -1,5 +1,6 @@
 "use client";
 import { useActionState } from "react";
+import { PhoneInput } from "@/components/phone-input";
 import { updateCustomer } from "../actions";
 import type { Customer } from "@/lib/database.types";
 import { useT } from "@/lib/i18n/client";
@@ -12,7 +13,7 @@ export function CustomerEditForm({ customer: c, canWrite }: { customer: Customer
       <fieldset disabled={!canWrite} className="grid grid-cols-2 gap-3">
         <label className="f">{t("Ad")}<span className="inp"><input name="first_name" defaultValue={c.first_name} required /></span></label>
         <label className="f">{t("Soyad")}<span className="inp"><input name="last_name" defaultValue={c.last_name} /></span></label>
-        <label className="f">{t("Telefon")}<span className="inp"><input name="phone" defaultValue={c.phone} inputMode="tel" /></span></label>
+        <PhoneInput name="phone" defaultValue={c.phone} label={t("Telefon")} />
         <label className="f">{t("E-posta")}<span className="inp"><input name="email" defaultValue={c.email} type="email" /></span></label>
         <label className="f">{t("Dil")}<span className="inp"><select name="locale" defaultValue={c.locale}><option value="tr">Türkçe</option><option value="en">English</option><option value="ru">Русский</option><option value="de">Deutsch</option></select></span></label>
         <label className="f">{t("Cinsiyet")}<span className="inp"><select name="gender" defaultValue={c.gender}><option value="">—</option><option value="f">{t("Kadın")}</option><option value="m">{t("Erkek")}</option><option value="x">{t("Diğer")}</option></select></span></label>

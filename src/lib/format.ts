@@ -96,5 +96,6 @@ export function normalizePhone(raw: string) {
   if (/^0\d{10}$/.test(s)) s = "+9" + s;       // 05xx… -> +905xx…
   if (/^5\d{9}$/.test(s)) s = "+90" + s;
   if (/^\d+$/.test(s)) s = "+" + s;
+  if (/^\+900\d{10}$/.test(s)) s = "+90" + s.slice(4); // "+90 0532…" → "+90532…"
   return s;
 }
