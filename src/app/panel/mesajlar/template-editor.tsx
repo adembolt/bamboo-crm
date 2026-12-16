@@ -9,9 +9,9 @@ import { useT } from "@/lib/i18n/client";
 const LOCALES: { key: MsgLocale; label: string }[] = [{ key: "tr", label: "Türkçe" }, { key: "en", label: "English" }, { key: "ru", label: "Русский" }];
 
 const SAMPLE: Record<MsgLocale, Parameters<typeof fill>[1]> = {
-  tr: { ad: "Ayşe", tarih: "1 Kasım Cumartesi", saat: "14:00", hizmetler: "Lazer epilasyon · tüm bacak", personel: "Seler", toplam: "2.500 ₺", salon: "Bamboo Beauty Lifes", yorum_link: "https://bamboo-crm-tau.vercel.app/yorum/…", son_ziyaret: "12.08.2026" },
-  en: { ad: "Emma", tarih: "Saturday, 1 November", saat: "14:00", hizmetler: "Laser hair removal · full legs", personel: "Seler", toplam: "2,500 ₺", salon: "Bamboo Beauty Lifes", yorum_link: "https://bamboo-crm-tau.vercel.app/yorum/…", son_ziyaret: "12.08.2026" },
-  ru: { ad: "Анна", tarih: "суббота, 1 ноября", saat: "14:00", hizmetler: "Лазерная эпиляция · ноги полностью", personel: "Seler", toplam: "2 500 ₺", salon: "Bamboo Beauty Lifes", yorum_link: "https://bamboo-crm-tau.vercel.app/yorum/…", son_ziyaret: "12.08.2026" },
+  tr: { ad: "Ayşe", tarih: "1 Kasım Cumartesi", saat: "14:00", hizmetler: "Lazer epilasyon · tüm bacak", personel: "Tati Seler", toplam: "2.500 ₺", salon: "Bamboo Beauty Lifes", yorum_link: "https://bamboo-crm-tau.vercel.app/yorum/…", son_ziyaret: "12.08.2026" },
+  en: { ad: "Emma", tarih: "Saturday, 1 November", saat: "14:00", hizmetler: "Laser hair removal · full legs", personel: "Tati Seler", toplam: "2,500 ₺", salon: "Bamboo Beauty Lifes", yorum_link: "https://bamboo-crm-tau.vercel.app/yorum/…", son_ziyaret: "12.08.2026" },
+  ru: { ad: "Анна", tarih: "суббота, 1 ноября", saat: "14:00", hizmetler: "Лазерная эпиляция · ноги полностью", personel: "Tati Seler", toplam: "2 500 ₺", salon: "Bamboo Beauty Lifes", yorum_link: "https://bamboo-crm-tau.vercel.app/yorum/…", son_ziyaret: "12.08.2026" },
 };
 
 /** Üslup uyarıları (marka imzası, emoji, paragraf, yasaklı ifadeler) */
