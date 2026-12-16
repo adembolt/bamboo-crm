@@ -15,11 +15,13 @@ import { CloseDialog } from "@/app/panel/kasa/close-dialog";
 import type { DayVisit } from "@/lib/queries/kasa";
 import { getVisitDetail, saveVisit, createVisit, deleteVisit, voidVisitSale, repeatVisit, checkPromo, addVisitFile, deleteVisitFile, staffDayItems, quickCustomer, type SaveLine } from "./visit-actions";
 import { DateGridPicker } from "@/components/date-grid-picker";
+import { flexPrice, ruleEffect, type PriceRule } from "@/lib/flex-price";
 
 type Svc = { id: string; category_id: string | null; code: string | null; name_tr: string; duration_min: number; buffer_min: number; price: number };
 type Cat = { id: string; name_tr: string; sort_order: number };
 type Detail = Extract<Awaited<ReturnType<typeof getVisitDetail>>, { ok: true }>;
-type Line = { key: string; id?: string; serviceId: string | null; serviceName: string; staffId: string | null; time: string; duration: string; price: string; discPct: string; discAmt: string; packageId?: string | null };
+/** auto: sistemin hesapladığı fiyat (kullanıcı fiyatı elle değiştirmediyse saat/uzman/tarih değişince yeniden hesaplanır); rule: uygulanan esnek fiyat kuralı */
+type Line = { key: string; id?: string; serviceId: string | null; serviceName: string; staffId: string | null; time: string; duration: string; price: string; discPct: string; discAmt: string; packageId?: string | null; auto?: string; rule?: PriceRule | null };
 
 const COLORS = ["", "#7cc68d", "#efcf6b", "#93dfd8", "#b394e6", "#ec8a7e", "#c8dc5b", "#86a8ea"];
 const REMIND = [{ v: 60, l: "1 saat önce" }, { v: 180, l: "3 saat önce" }, { v: 1440, l: "1 gün önce" }, { v: 2880, l: "2 gün önce" }];
@@ -35,7 +37,7 @@ const snapOf = (x: SnapIn) => JSON.stringify([x.date, x.status, x.notes, x.color
 
 export type NewVisitDraft = { date: string; staffId: string | null; time: string; customer?: PickedCustomer; serviceId?: string };
 
-export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDraft; workCheck?: (staffId: string | null, startMin: number, dur: number, date: string) => boolean; staff: Staff[]; services: Svc[]; categories: Cat[]; staffServices: Record<string, string[]>; overrides?: Record<string, { p: number | null; d: number | null }>; openTime: string; closeTime: string; canWrite: boolean; onClose: () => void }) {
+export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDraft; workCheck?: (staffId: string | null, startMin: number, dur: number, date: string) => boolean; staff: Staff[]; services: Svc[]; categories: Cat[]; staffServices: Record<string, string[]>; overrides?: Record<string, { p: number | null; d: number | null }>; openTime: string; closeTime: string; canWrite: boolean; onClose: () => void; priceRules?: PriceRule[]; onReserve?: () => void }) {
   const { visitId, staff, services, categories, canWrite, onClose } = props;
   const isNew = !visitId;
   const [confirmAct, setConfirmAct] = useState<"" | "void" | "delete">("");
@@ -85,8 +87,9 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
         customer: null, items: [], history: [], messages: [], files: [], audit: [], sale: null, forms: [] } as unknown as Detail;
       setD(blank);
       if (!resetForm) return;
+      const fp = svc ? flexPrice(Number(ov?.p ?? svc.price), props.priceRules, { serviceId: svc.id, staffId: dr.staffId, date: dr.date, time: dr.time }) : null;
       const ls: Line[] = [{ key: k(), serviceId: svc?.id ?? null, serviceName: svc?.name_tr ?? "", staffId: dr.staffId, time: dr.time,
-        duration: String(svc ? (ov?.d ?? svc.duration_min) + (svc.buffer_min || 0) : 60), price: String(svc ? Number(ov?.p ?? svc.price) : 0), discPct: "0", discAmt: "0" }];
+        duration: String(svc ? (ov?.d ?? svc.duration_min) + (svc.buffer_min || 0) : 60), price: String(fp ? fp.price : 0), discPct: "0", discAmt: "0", auto: fp ? String(fp.price) : undefined, rule: fp?.rule ?? null }];
       setDate(dr.date); setStatus("confirmed"); setNotes(""); setColor(""); setAnon(false); setRemind([1440]); setRemindConfirm(true); setReview("auto"); setPromo("");
       setCustomer(dr.customer ?? null); setBrk(0); setLines(ls);
       setInitialSnap(snapOf({ date: dr.date, status: "confirmed", notes: "", color: "", anon: false, remind: [1440], remindConfirm: true, review: "auto", promo: "", brk: 0, customerId: dr.customer?.id ?? null, newName: "", lines: ls }));
@@ -130,10 +133,25 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
   const ordered = [...lines].sort((a, b) => a.time.localeCompare(b.time));
   const lastKey = ordered[ordered.length - 1]?.key;
 
-  function setLine(key: string, patch: Partial<Line>) { setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l))); }
+  /** Esnek fiyat: fiyat sistem tarafından verildiyse (elle değiştirilmediyse) saat/uzman/tarih değişince yeniden hesaplanır */
+  function reprice(l: Line, onDate: string): Line {
+    if (!l.serviceId || l.auto === undefined || l.price !== l.auto || l.packageId) return l;
+    const s = svcById.get(l.serviceId); if (!s) return l;
+    const ov = l.staffId ? props.overrides?.[`${l.staffId}:${s.id}`] : undefined;
+    const fp = flexPrice(Number(ov?.p ?? s.price), props.priceRules, { serviceId: s.id, staffId: l.staffId, date: onDate, time: l.time });
+    if (String(fp.price) === l.price && (fp.rule?.id ?? null) === (l.rule?.id ?? null)) return l;
+    const pct = Number(l.discPct) || 0;
+    return { ...l, price: String(fp.price), auto: String(fp.price), rule: fp.rule, discAmt: String(r2((fp.price * pct) / 100)) };
+  }
+  function setLine(key: string, patch: Partial<Line>) { setLines((ls) => ls.map((l) => (l.key === key ? reprice({ ...l, ...patch }, date) : l))); }
   function pickService(key: string, id: string) {
     const s = svcById.get(id); if (!s) return;
-    setLines((ls) => ls.map((l) => { if (l.key !== key) return l; const ov = l.staffId ? props.overrides?.[`${l.staffId}:${s.id}`] : undefined; const price = Number(ov?.p ?? s.price); const pct = Number(l.discPct) || 0; return { ...l, serviceId: s.id, serviceName: s.name_tr, duration: String((ov?.d ?? s.duration_min) + (s.buffer_min || 0)), price: String(price), discAmt: String(r2((price * pct) / 100)) }; }));
+    setLines((ls) => ls.map((l) => { if (l.key !== key) return l; const ov = l.staffId ? props.overrides?.[`${l.staffId}:${s.id}`] : undefined; const fp = flexPrice(Number(ov?.p ?? s.price), props.priceRules, { serviceId: s.id, staffId: l.staffId, date, time: l.time }); const price = fp.price; const pct = Number(l.discPct) || 0; return { ...l, serviceId: s.id, serviceName: s.name_tr, duration: String((ov?.d ?? s.duration_min) + (s.buffer_min || 0)), price: String(price), auto: String(price), rule: fp.rule, discAmt: String(r2((price * pct) / 100)) }; }));
+  }
+  /** tarih değişince otomatik fiyatlı satırlar yeniden hesaplanır */
+  function changeDate(v: string) {
+    setDate(v);
+    if (v && props.priceRules?.length) setLines((ls) => { const nx = ls.map((l) => reprice(l, v)); return nx.some((l, i) => l !== ls[i]) ? nx : ls; });
   }
   function setPct(key: string, v: string) { setLines((ls) => ls.map((l) => l.key === key ? { ...l, discPct: v, discAmt: String(r2(((Number(l.price) || 0) * (Number(v) || 0)) / 100)) } : l)); }
   function setAmt(key: string, v: string) { setLines((ls) => ls.map((l) => l.key === key ? { ...l, discAmt: v, discPct: (Number(l.price) || 0) > 0 ? String(r2(((Number(v) || 0) / Number(l.price)) * 100)) : "0" } : l)); }
@@ -256,7 +274,8 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
       <div className="grid gap-4">
         {/* Tarih */}
         <div className="flex flex-wrap items-end gap-3">
-          <label className="f">{t("Tarih")}<span className="inp"><input type="date" value={date} disabled={locked} onChange={(e) => setDate(e.target.value)} /></span></label>
+          <label className="f">{t("Tarih")}<span className="inp"><input type="date" value={date} disabled={locked} onChange={(e) => changeDate(e.target.value)} /></span></label>
+          {isNew && props.onReserve && <button type="button" className="btn ghost sm" onClick={() => { if (dirty && !confirm(t("Kaydedilmemiş değişiklikler var. Kaydetmeden kapatılsın mı?"))) return; props.onReserve!(); }}>⛔ {t("Bunun yerine zamanı rezerve et")}</button>}
           {sale && <span className="pill good">{t("Ödendi · {sum}", { sum: money(sale.total) })}</span>}
           {sale && canWrite && confirmAct !== "void" && <button type="button" className="btn ghost sm text-bad" disabled={pending} onClick={() => { setErr(""); setConfirmAct("void"); }}>{t("Ödemeyi iptal et")}</button>}
         </div>
@@ -280,6 +299,7 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
                 {!locked && lines.length > 1 ? <button type="button" className="btn ghost sm px-1" aria-label={t("Satırı kaldır")} onClick={() => setLines(lines.filter((x) => x.key !== l.key))}>✕</button> : <span />}
               </div>
               {l.packageId && <span className="text-[11px] text-good">{t("Paketten düşüldü")}</span>}
+              {!locked && l.rule && l.price === l.auto && <span className="text-[11px] text-green">⚡ {t("Esnek fiyat")}: {l.rule.name} ({ruleEffect(l.rule, t)})</span>}
               {notAllowed(l) && <span className="text-xs text-warn">{t("Bu uzmanın hizmet listesinde bu işlem yok (Personel → Hizmetler).")}</span>}
               {fi && <span className={`text-xs ${fi.bad ? "text-bad" : "text-good"}`}>{fi.text}</span>}
             </div>

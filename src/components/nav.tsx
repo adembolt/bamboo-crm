@@ -79,6 +79,7 @@ export const NAV: Item[] = [
       { href: "/panel/ayarlar", label: "Profil" },
       { href: "/panel/personel", label: "Personel" },
       { href: "/panel/hizmetler", label: "Hizmetler" },
+      { href: "/panel/ayarlar/esnek-fiyatlar", label: "Esnek fiyatlar" },
       { href: "/panel/ayarlar/online", label: "Online randevu" },
       { href: "/panel/mesajlar/sablonlar", label: "Bildirimler" },
       { href: "/panel/hizmetler/kaynaklar", label: "Kaynaklar" },

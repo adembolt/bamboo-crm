@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PRICE_RULE_COLUMNS, type PriceRule } from "@/lib/flex-price";
 import { requireSession } from "@/lib/auth";
 import { loadDay, loadServicesForPicker } from "@/lib/queries/calendar";
 import { todayIso, addDays, fmtDateLong, fmtDate } from "@/lib/format";
@@ -33,10 +34,11 @@ export default async function CalendarPage({ searchParams }: PageProps<"/panel/t
   const [t, lang] = await Promise.all([getT(), getLang()]);
   const monthStart = d.slice(0, 7) + "-01";
   const monthEnd = new Date(Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)), 0)).toISOString().slice(0, 10);
-  const [day, picker, kasa, { data: monthVisits }, { data: ssRows }] = await Promise.all([
+  const [day, picker, kasa, { data: monthVisits }, { data: ssRows }, { data: priceRules }] = await Promise.all([
     isWeek ? loadDay(supabase, weekStart, weekDates[6]) : view === "list" ? loadDay(supabase, d, addDays(d, 6)) : loadDay(supabase, d), loadServicesForPicker(supabase), loadKasaDay(supabase, d),
     supabase.from("visits").select("visit_date").gte("visit_date", monthStart).lte("visit_date", monthEnd).neq("status", "cancelled"),
     supabase.from("staff_services").select("staff_id, service_id, price_override, duration_override"),
+    supabase.from("price_rules").select(PRICE_RULE_COLUMNS).eq("is_active", true),
   ]);
   // "Personel" rolündeki kullanıcı (DIKIDI'deki "sadece görüntüleme") sadece kendi sütununu görür
   if (profile?.role === "staff" && profile.staff_id) {
@@ -123,6 +125,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/panel/t
           categories={picker.categories}
           staffServices={staffServices}
           overrides={overrides}
+          priceRules={(priceRules ?? []) as unknown as PriceRule[]}
           canManage={!!profile && ["owner", "manager"].includes(profile.role)}
           canWrite={canWrite}
           autoNew={sp.add === "1"}

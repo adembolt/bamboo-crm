@@ -42,7 +42,8 @@ export type Staff = {
 } & Timestamps;
 
 export type StaffSchedule = { id: string; staff_id: string; weekday: number; start_time: string; end_time: string };
-export type StaffTimeOff = { id: string; staff_id: string; starts_at: string; ends_at: string; reason: string };
+export type StaffTimeOff = { id: string; staff_id: string; starts_at: string; ends_at: string; reason: string; kind: "off" | "reserved"; color: string };
+export type PriceRuleRow = { id: string; name: string; is_active: boolean; days: number[]; date_from: string | null; date_to: string | null; time_from: string | null; time_to: string | null; service_ids: string[]; staff_ids: string[]; mode: "percent" | "amount" | "fixed"; value: number; online: boolean; sort_order: number; created_at: string; updated_at: string };
 export type Resource = { id: string; name: string; kind: "room" | "device" | "other"; capacity: number; is_active: boolean; sort_order: number };
 
 export type Customer = {
@@ -174,7 +175,8 @@ export type Database = {
       services: Tbl<Service, Exclude<keyof Service, "name_tr">, [R<"services_category_id_fkey","category_id","service_categories">]>;
       staff: Tbl<Staff, Exclude<keyof Staff, "full_name">>;
       staff_schedules: Tbl<StaffSchedule>;
-      staff_time_off: Tbl<StaffTimeOff, "reason">;
+      staff_time_off: Tbl<StaffTimeOff, "reason" | "kind" | "color">;
+      price_rules: Tbl<PriceRuleRow, Exclude<keyof PriceRuleRow, "name">>;
       resources: Tbl<Resource, "kind" | "capacity" | "is_active" | "sort_order">;
       staff_services: { Row: { staff_id: string; service_id: string; price_override: number | null; duration_override: number | null; online: boolean }; Insert: { staff_id: string; service_id: string; price_override?: number | null; duration_override?: number | null; online?: boolean }; Update: Partial<{ staff_id: string; service_id: string; price_override: number | null; duration_override: number | null; online: boolean }>; Relationships: [] };
       staff_day_hours: { Row: { staff_id: string; day: string; start_time: string; end_time: string; source: string }; Insert: { staff_id: string; day: string; start_time: string; end_time: string; source?: string }; Update: Partial<{ staff_id: string; day: string; start_time: string; end_time: string; source: string }>; Relationships: [] };

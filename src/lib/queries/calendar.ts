@@ -15,6 +15,8 @@ export type DayItem = {
   status: VisitStatus;
   notes: string;
   break_min: number;
+  /** müşterinin ilk randevusu (DIKIDI "New customer" etiketi) */
+  first_visit?: boolean;
   visit: {
     id: string;
     color: string;
@@ -47,9 +49,25 @@ export async function loadDay(supabase: SupabaseClient<Database>, isoDate: strin
     supabase.from("staff_day_hours").select("staff_id, day, start_time, end_time").gte("day", isoDate).lte("day", toDate),
   ]);
 
+  const items = (itemsRes.data ?? []) as unknown as DayItem[];
+  // "Yeni müşteri": müşterinin iptal edilmemiş en eski ziyareti bu ziyaretse
+  const custIds = [...new Set(items.map((i) => i.visit.customer?.id).filter(Boolean) as string[])];
+  if (custIds.length) {
+    const firstOf = new Map<string, { id: string; d: string; c: string }>();
+    for (let i = 0; i < custIds.length; i += 200) {
+      const { data } = await supabase.from("visits").select("id, customer_id, visit_date, created_at").in("customer_id", custIds.slice(i, i + 200)).neq("status", "cancelled");
+      for (const v of data ?? []) {
+        if (!v.customer_id) continue;
+        const cur = firstOf.get(v.customer_id), key = { id: v.id, d: v.visit_date, c: v.created_at };
+        if (!cur || key.d < cur.d || (key.d === cur.d && key.c < cur.c)) firstOf.set(v.customer_id, key);
+      }
+    }
+    for (const it of items) { const cid = it.visit.customer?.id; if (cid && it.status !== "cancelled" && firstOf.get(cid)?.id === it.visit_id) it.first_visit = true; }
+  }
+
   return {
     staff: (staffRes.data ?? []) as Staff[],
-    items: (itemsRes.data ?? []) as unknown as DayItem[],
+    items,
     settings: settingsRes.data!,
     timeOff: timeOffRes.data ?? [],
     schedules: schedRes.data ?? [],

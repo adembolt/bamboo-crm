@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PRICE_RULE_COLUMNS, type PriceRule } from "@/lib/flex-price";
 import { createAdminClient } from "@/lib/supabase/server";
 import { normalizeLang, t, LANGS } from "@/lib/booking/i18n";
 import { BookingWizard } from "./booking-wizard";
@@ -17,12 +18,13 @@ export default async function BookingPage({ searchParams }: PageProps<"/randevu"
   const db = createAdminClient();
 
   const today = new Date().toISOString().slice(0, 10);
-  const [{ data: settings }, { data: cats }, { data: svcs }, { data: staff }, { data: deals }] = await Promise.all([
+  const [{ data: settings }, { data: cats }, { data: svcs }, { data: staff }, { data: deals }, { data: priceRules }] = await Promise.all([
     db.from("settings").select("business_name, tagline, online_booking_enabled, whatsapp_number, online_requires_approval, online_max_days_ahead, open_days").eq("id", 1).single(),
     db.from("service_categories").select("id, name_tr, name_en, name_ru, sort_order, color").eq("is_active", true).order("sort_order"),
     db.from("services").select("id, category_id, name_tr, name_en, name_ru, description_tr, description_en, description_ru, duration_min, price, price_min, session_count").eq("is_active", true).eq("online_visible", true).order("sort_order").order("name_tr"),
     db.from("staff").select("id, full_name, title, color, languages").eq("is_active", true).eq("online_bookable", true).order("sort_order"),
     db.from("deals").select("id, title, description, discount_percent, price, old_price, ends_on").eq("is_published", true).eq("is_archived", false).lte("starts_on", today).or(`ends_on.is.null,ends_on.gte.${today}`).order("created_at", { ascending: false }).limit(5),
+    db.from("price_rules").select(PRICE_RULE_COLUMNS).eq("is_active", true).eq("online", true),
   ]);
 
   const usedCatIds = new Set((svcs ?? []).map((s) => s.category_id));
@@ -76,6 +78,7 @@ export default async function BookingPage({ searchParams }: PageProps<"/randevu"
             maxDaysAhead={settings.online_max_days_ahead}
             openDays={settings.open_days}
             whatsapp={wa}
+            priceRules={(priceRules ?? []) as unknown as PriceRule[]}
           />
         )}
         <p className="text-center text-xs text-muted">© {new Date().getFullYear()} Bamboo Beauty Lifes · Marmaris</p>

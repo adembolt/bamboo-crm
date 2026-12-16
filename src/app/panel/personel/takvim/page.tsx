@@ -20,7 +20,7 @@ export default async function MonthSchedulePage({ searchParams }: { searchParams
     supabase.from("staff").select("id, full_name, color, schedule_mode, dikidi_master_id").eq("is_active", true).order("sort_order"),
     supabase.from("staff_day_hours").select("staff_id, day, start_time, end_time").gte("day", days[0]).lte("day", days[days.length - 1]),
     supabase.from("staff_schedules").select("staff_id, weekday, start_time, end_time"),
-    supabase.from("staff_time_off").select("staff_id, starts_at, ends_at").lte("starts_at", `${days[days.length - 1]}T23:59:59+03:00`).gte("ends_at", `${days[0]}T00:00:00+03:00`),
+    supabase.from("staff_time_off").select("staff_id, starts_at, ends_at").eq("kind", "off").lte("starts_at", `${days[days.length - 1]}T23:59:59+03:00`).gte("ends_at", `${days[0]}T00:00:00+03:00`),
     supabase.from("settings").select("open_time, close_time, open_days").eq("id", 1).single(),
     supabase.from("visit_items").select("staff_id, starts_at").gte("starts_at", `${days[0]}T00:00:00+03:00`).lte("starts_at", `${days[days.length - 1]}T23:59:59+03:00`).not("status", "in", "(cancelled,no_show)"),
   ]);
