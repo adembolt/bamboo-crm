@@ -4,10 +4,10 @@ import { COUNTRIES, FAVORITES, checkNational, countryByIso, flag, parseStored, s
 
 type Lang = "tr" | "en" | "ru" | "de";
 const TXT: Record<Lang, Record<string, string>> = {
-  tr: { search: "Ülke ara…", country: "Ülke kodu", number: "Telefon numarası", hint0: "Başına 0 yazmayın", short: "Numara kısa görünüyor", long: "Numara uzun görünüyor", trp: "Türkiye numarası genelde 5 ile başlar (5xx xxx xx xx)", digits: "hane", none: "Eşleşen ülke yok" },
-  en: { search: "Search country…", country: "Country code", number: "Phone number", hint0: "No leading 0", short: "Number looks too short", long: "Number looks too long", trp: "Turkish mobile numbers start with 5 (5xx xxx xx xx)", digits: "digits", none: "No matching country" },
-  ru: { search: "Поиск страны…", country: "Код страны", number: "Номер телефона", hint0: "Без 0 в начале", short: "Номер выглядит коротким", long: "Номер выглядит длинным", trp: "Турецкие мобильные номера начинаются с 5 (5xx xxx xx xx)", digits: "цифр", none: "Страна не найдена" },
-  de: { search: "Land suchen…", country: "Ländervorwahl", number: "Telefonnummer", hint0: "Ohne führende 0", short: "Nummer scheint zu kurz", long: "Nummer scheint zu lang", trp: "Türkische Mobilnummern beginnen mit 5", digits: "Ziffern", none: "Kein Land gefunden" },
+  tr: { search: "Ülke ara…", country: "Ülke kodu", number: "Telefon numarası", hint0: "Başındaki 0 kendiliğinden silinir · yabancı numara için +kod yazın ya da ülke seçin", short: "Numara kısa görünüyor", long: "Numara uzun görünüyor", trp: "Türkiye numarası genelde 5 ile başlar (5xx xxx xx xx)", digits: "hane", none: "Eşleşen ülke yok" },
+  en: { search: "Search country…", country: "Country code", number: "Phone number", hint0: "A leading 0 is removed · for abroad type +code or pick a country", short: "Number looks too short", long: "Number looks too long", trp: "Turkish mobile numbers start with 5 (5xx xxx xx xx)", digits: "digits", none: "No matching country" },
+  ru: { search: "Поиск страны…", country: "Код страны", number: "Номер телефона", hint0: "Начальный 0 удаляется · для других стран введите +код или выберите страну", short: "Номер выглядит коротким", long: "Номер выглядит длинным", trp: "Турецкие мобильные номера начинаются с 5 (5xx xxx xx xx)", digits: "цифр", none: "Страна не найдена" },
+  de: { search: "Land suchen…", country: "Ländervorwahl", number: "Telefonnummer", hint0: "Führende 0 wird entfernt · für Ausland +Vorwahl eingeben oder Land wählen", short: "Nummer scheint zu kurz", long: "Nummer scheint zu lang", trp: "Türkische Mobilnummern beginnen mit 5", digits: "Ziffern", none: "Kein Land gefunden" },
 };
 const PLACEHOLDER: Record<string, string> = { TR: "532 123 45 67", GB: "7700 900123", DE: "1512 3456789", RU: "912 345 67 89", US: "201 555 0123", PL: "512 345 678", UA: "50 123 4567", NL: "6 12345678", IR: "912 345 6789" };
 
@@ -69,13 +69,21 @@ export function PhoneInput(props: {
     props.onChange?.(v);
   }
   function onNumber(raw: string) {
-    // "+44 7700…" ya da "0044 7700…" yapıştırılırsa ülkeyi kendiliğinden seç
-    const intl = splitInternational(raw);
-    if (intl) { setIso(intl.iso); setNational(intl.national); emit(intl.iso, intl.national); return; }
+    // "+44 7700…" / "0044 7700…" yazılır ya da yapıştırılırsa: kod tamamlanınca ülke kendiliğinden seçilir
+    if (/^\s*(\+|00)/.test(raw)) {
+      const intl = splitInternational(raw);
+      if (intl) { setIso(intl.iso); setNational(intl.national); emit(intl.iso, intl.national); return; }
+      setNational(raw.replace(/[^\d+\s]/g, "")); // kod henüz tamamlanmadı ("+4"); kayıt boş kalır
+      props.onChange?.(""); lastSent.current = "";
+      return;
+    }
+    const v = raw.replace(/[^\d\s()-]/g, "").replace(/^\s+/, "");
+    setNational(v); emit(iso, v); // başındaki 0 kayıtta atılır (cleanNational), ekrandan çıkınca da silinir
+  }
+  function onBlurNumber() {
+    setTouched(true);
     const c = countryByIso(iso);
-    let v = raw.replace(/[^\d\s()-]/g, "");
-    if (c.trunk0) v = v.replace(/^\s*0+/, ""); // başındaki 0 atılır
-    setNational(v); emit(iso, v);
+    if (c.trunk0 && /^\s*0(?!0)/.test(national)) setNational(national.replace(/^\s*0/, ""));
   }
   function pick(i: string) {
     setIso(i); setOpen(false); setQ("");
@@ -96,7 +104,7 @@ export function PhoneInput(props: {
         </button>
         <input id={props.id} type="tel" inputMode="tel" autoComplete={props.autoComplete ?? "tel-national"} aria-label={tx.number}
           value={national} disabled={props.disabled} required={props.required} autoFocus={props.autoFocus}
-          placeholder={PLACEHOLDER[iso] ?? tx.number} onChange={(e) => onNumber(e.target.value)} onBlur={() => setTouched(true)} />
+          placeholder={PLACEHOLDER[iso] ?? tx.number} onChange={(e) => onNumber(e.target.value)} onBlur={onBlurNumber} />
         {props.name && <input type="hidden" name={props.name} value={toE164(iso, national)} />}
       </span>
       {open && (
