@@ -38,7 +38,7 @@ export type Service = {
 export type Staff = {
   id: string; full_name: string; title: string; title_en: string; title_ru: string; schedule_mode: "weekly" | "daily"; dikidi_master_id: string | null; phone: string; color: string; photo_url: string | null;
   languages: string[]; online_bookable: boolean; pay_model: "daily_prim" | "percent" | "fixed";
-  pay_percent: number; product_percent: number; is_active: boolean; sort_order: number; dikidi_id: string | null;
+  pay_percent: number; product_percent: number; is_active: boolean; sort_order: number; dikidi_id: string | null; left_at?: string | null;
 } & Timestamps;
 
 export type StaffSchedule = { id: string; staff_id: string; weekday: number; start_time: string; end_time: string };
@@ -51,7 +51,7 @@ export type Customer = {
   birth_date: string | null; locale: string; nationality: string; source: string; tags: string[];
   notes: string; health_notes: string; consent_marketing: boolean; consent_at: string | null;
   is_blocked: boolean; no_show_count: number; discount_percent: number; balance: number; dikidi_id: string | null; loyalty_points: number;
-  card_no: string; dikidi_source: string; referred_by: string | null; health_flags: string[];
+  card_no: string; dikidi_source: string; referred_by: string | null; health_flags: string[]; owner_staff_id?: string | null;
 } & Timestamps;
 
 export type Visit = {
@@ -82,7 +82,7 @@ export type Sale = {
 export type SalePayment = { id: string; sale_id: string; method: PayMethod; amount: number; ref: string };
 export type SaleItem = {
   id: string; sale_id: string; visit_item_id: string | null; product_id: string | null; kind: "service" | "product" | "package" | "gift_card" | "balance"; name: string; staff_id: string | null;
-  qty: number; unit_price: number; discount: number; total: number; material_cost: number; dikidi_pay: number | null; staff_name: string;
+  qty: number; unit_price: number; discount: number; total: number; material_cost: number; dikidi_pay: number | null; staff_name: string; unit_cost?: number | null;
 };
 export type StaffPayout = {
   id: string; staff_id: string; period_start: string; period_end: string; amount: number; method: PayMethod; notes: string;
@@ -95,7 +95,11 @@ export type StaffPayScheme = {
   company_service_percent: number; company_product_percent: number; company_deduct_discount: boolean; company_exclude_own: boolean; company_only_on_shift: boolean;
   booking_service_percent: number; booking_product_percent: number; booking_exclude_own: boolean;
   daily_wage: number; daily_guarantee: number; notes: string; dikidi_id: string | null; created_at: string;
+  model: PayModel; monthly_salary: number; product_profit_share: boolean; own_client_bonus: number; monthly_rent: number; rent_due_day: number;
+  card_fee_percent: number; card_vat_percent: number; card_cost_share: number;
 };
+/** Çalışma modeli: yüzdeli, sabit maaş (+%), freelance, kiracı (kendi hesabına; ciro kendisinin, salona kira öder) */
+export type PayModel = "percent" | "salary" | "freelance" | "tenant";
 export type StaffAdjustment = { id: string; staff_id: string; adj_date: string; amount: number; note: string; created_by: string | null; created_at: string };
 export type Campaign = { id: string; name: string; segment: Record<string, unknown>; body_tr: string; body_en: string; body_ru: string; created_by: string | null; created_at: string };
 export type CashAccount = { id: string; name: string; kind: "cash" | "bank"; opening_balance: number; opening_date: string; sort_order: number; is_active: boolean; created_at: string };

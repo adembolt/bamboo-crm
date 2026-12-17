@@ -80,8 +80,8 @@ export async function addProductLines(saleId: string, lines: ProductLine[]) {
   const { supabase } = await requireOps();
   const valid = lines.filter((l) => l.productId && l.qty > 0);
   if (!valid.length) return;
-  const { data: prods } = await supabase.from("products").select("id, name").in("id", valid.map((l) => l.productId));
-  await supabase.from("sale_items").insert(valid.map((l) => ({ sale_id: saleId, kind: "product" as const, product_id: l.productId, name: prods?.find((p) => p.id === l.productId)?.name ?? "Ürün", staff_id: l.staffId, qty: l.qty, unit_price: l.unitPrice, discount: 0, total: Math.round(l.qty * l.unitPrice * 100) / 100 })));
+  const { data: prods } = await supabase.from("products").select("id, name, cost_price").in("id", valid.map((l) => l.productId));
+  await supabase.from("sale_items").insert(valid.map((l) => ({ sale_id: saleId, kind: "product" as const, product_id: l.productId, unit_cost: prods?.find((p) => p.id === l.productId)?.cost_price ?? null, name: prods?.find((p) => p.id === l.productId)?.name ?? "Ürün", staff_id: l.staffId, qty: l.qty, unit_price: l.unitPrice, discount: 0, total: Math.round(l.qty * l.unitPrice * 100) / 100 })));
   for (const l of valid) await applyMove(l.productId, "sale", -l.qty, null, "Satış", { saleId, staffId: l.staffId });
   revalidatePath("/panel/urunler");
 }

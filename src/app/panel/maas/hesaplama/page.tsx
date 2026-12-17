@@ -30,8 +30,10 @@ export default async function PayrollCalcPage({ searchParams }: { searchParams: 
   const cols: [string, (r: (typeof rows)[number]) => number][] = [
     [t("Hizmet satışı"), (r) => r.p?.serviceSales ?? 0], [t("Ürün satışı"), (r) => r.p?.productSales ?? 0],
     [t("% kendi satış"), (r) => r.p?.own ?? 0], [t("% şirket satışı"), (r) => r.p?.company ?? 0], [t("Randevu primi"), (r) => r.p?.booking ?? 0],
-    [t("Günlük ücret"), (r) => r.p?.fixed ?? 0], [t("Garanti farkı"), (r) => r.p?.guarantee ?? 0], [t("Bahşiş"), (r) => r.tip],
+    [t("Günlük ücret"), (r) => r.p?.fixed ?? 0], [t("Garanti farkı"), (r) => r.p?.guarantee ?? 0],
+    [t("Sabit maaş"), (r) => r.p?.salary ?? 0], [t("Kendi müşteri primi"), (r) => r.p?.clientBonus ?? 0], [t("Bahşiş"), (r) => r.tip],
   ];
+  const tenantRows = rows.filter((r) => (r.p?.tenantRevenue ?? 0) > 0);
   return (
     <div className="grid gap-4">
       <header className="flex items-center gap-3 flex-wrap">
@@ -62,6 +64,18 @@ export default async function PayrollCalcPage({ searchParams }: { searchParams: 
           </tbody>
         </table>
       </section>
+      {tenantRows.length > 0 && <section className="panel grid gap-1">
+        <h2 className="font-bold">{t("Kiracı cirosu")}</h2>
+        <p className="text-xs text-muted">{t("Kiracının kendi müşterilerinden aldığı hizmet ücreti. Tamamı kiracınındır; salon gelirine ve yukarıdaki \"Ödenecek\" tutarına dahil değildir.")}</p>
+        {tenantRows.map((r) => (
+          <div key={r.s.id} className="grid gap-0.5 text-sm border-t border-dashed border-line pt-1">
+            <div className="flex justify-between"><b>{r.s.full_name}</b><b className="num">{money(r.p!.tenantRevenue)}</b></div>
+            <div className="flex justify-between text-muted"><span>{t("Kartla salonun POS'una gelen")}</span><span className="num">{money(r.p!.tenantCard)}</span></div>
+            <div className="flex justify-between text-muted"><span>{t("Kart kesintisi payı (POS + KDV)")}</span><span className="num">−{money(r.p!.tenantCardCost)}</span></div>
+            <div className="flex justify-between"><span>{t("Salonun kiracıya ödeyeceği kart tutarı")}</span><b className="num">{money(r.p!.tenantCard - r.p!.tenantCardCost)}</b></div>
+          </div>
+        ))}
+      </section>}
       <p className="text-xs text-muted">{t("Hak ediş, her personelin o günde geçerli maaş şemasına göre hesaplanır. Bugünden sonraki günler hesaba katılmaz.")}</p>
     </div>
   );

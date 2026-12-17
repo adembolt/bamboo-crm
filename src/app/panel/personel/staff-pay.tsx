@@ -11,6 +11,7 @@ const empty = (staffId: string): SchemeInput => ({
   staffId, validFrom: todayIso(), servicePercent: 0, productPercent: 0, serviceDeductDiscount: true, productDeductDiscount: true, serviceDeductMaterials: false,
   companyServicePercent: 0, companyProductPercent: 0, companyDeductDiscount: true, companyExcludeOwn: false, companyOnlyOnShift: false,
   bookingServicePercent: 0, bookingProductPercent: 0, bookingExcludeOwn: false, dailyWage: 0, dailyGuarantee: 0, notes: "",
+  model: "percent", monthlySalary: 0, productProfitShare: false, ownClientBonus: 0, monthlyRent: 0, rentDueDay: 15, cardFeePercent: 3, cardVatPercent: 20, cardCostShare: 50,
 });
 const fromRow = (s: StaffPayScheme): SchemeInput => ({
   id: s.id, staffId: s.staff_id, validFrom: s.valid_from, servicePercent: Number(s.service_percent), productPercent: Number(s.product_percent),
@@ -18,13 +19,21 @@ const fromRow = (s: StaffPayScheme): SchemeInput => ({
   companyServicePercent: Number(s.company_service_percent), companyProductPercent: Number(s.company_product_percent), companyDeductDiscount: s.company_deduct_discount,
   companyExcludeOwn: s.company_exclude_own, companyOnlyOnShift: s.company_only_on_shift, bookingServicePercent: Number(s.booking_service_percent),
   bookingProductPercent: Number(s.booking_product_percent), bookingExcludeOwn: s.booking_exclude_own, dailyWage: Number(s.daily_wage), dailyGuarantee: Number(s.daily_guarantee), notes: s.notes,
+  model: s.model ?? "percent", monthlySalary: Number(s.monthly_salary ?? 0), productProfitShare: !!s.product_profit_share, ownClientBonus: Number(s.own_client_bonus ?? 0), monthlyRent: Number(s.monthly_rent ?? 0), rentDueDay: Number(s.rent_due_day ?? 15),
+  cardFeePercent: Number(s.card_fee_percent ?? 3), cardVatPercent: Number(s.card_vat_percent ?? 20), cardCostShare: Number(s.card_cost_share ?? 50),
 });
+export const MODEL_LABEL: Record<string, string> = { percent: "Yüzdeli", salary: "Sabit maaş", freelance: "Freelance", tenant: "Kiracı" };
 
 /** Kısa özet: "%35 hizmet · %10 ürün · şirket %2 · randevu %2 · 500 ₺/gün" */
 export function schemeSummary(s: StaffPayScheme, t: (k: string, v?: Record<string, string | number>) => string) {
-  const p: string[] = [];
-  if (Number(s.service_percent)) p.push(t("%{n} hizmet", { n: Number(s.service_percent) }));
-  if (Number(s.product_percent)) p.push(t("%{n} ürün", { n: Number(s.product_percent) }));
+  const p: string[] = [t(MODEL_LABEL[s.model ?? "percent"])];
+  if (s.model === "tenant") {
+    p.push(t("hizmet cirosu %100 kendisinin"));
+    if (Number(s.monthly_rent)) p.push(t("kira {n} ₺ (her ayın {d}'i)", { n: Number(s.monthly_rent).toLocaleString("tr-TR"), d: Number(s.rent_due_day) }));
+  } else if (Number(s.service_percent)) p.push(t("%{n} hizmet", { n: Number(s.service_percent) }));
+  if (Number(s.monthly_salary)) p.push(t("{n} ₺/ay", { n: Number(s.monthly_salary).toLocaleString("tr-TR") }));
+  if (Number(s.product_percent)) p.push(s.product_profit_share ? t("ürün kârının %{n}'i", { n: Number(s.product_percent) }) : t("%{n} ürün", { n: Number(s.product_percent) }));
+  if (Number(s.own_client_bonus)) p.push(t("kendi müşterisinde +%{n}", { n: Number(s.own_client_bonus) }));
   if (Number(s.company_service_percent) || Number(s.company_product_percent)) p.push(t("şirket %{n}", { n: Number(s.company_service_percent) }));
   if (Number(s.booking_service_percent) || Number(s.booking_product_percent)) p.push(t("randevu primi %{n}", { n: Number(s.booking_service_percent) }));
   if (Number(s.daily_wage)) p.push(t("{n} ₺/gün", { n: Number(s.daily_wage) }));
@@ -64,10 +73,38 @@ export function StaffPayDialog({ staffId, staffName, schemes, onClose }: { staff
         {!f && <button className="btn ghost sm justify-self-start" onClick={() => setF(empty(staffId))}>+ {t("Yeni şema")}</button>}
         {f && (
           <div className="grid gap-3">
-            <label className="f max-w-[220px]">{t("Geçerlilik başlangıcı")}<span className="inp"><input type="date" value={f.validFrom} onChange={(e) => set("validFrom", e.target.value)} /></span></label>
+            <div className="grid sm:grid-cols-2 gap-2">
+              <label className="f">{t("Geçerlilik başlangıcı")}<span className="inp"><input type="date" value={f.validFrom} onChange={(e) => set("validFrom", e.target.value)} /></span></label>
+              <label className="f">{t("Çalışma modeli")}<span className="inp"><select value={f.model} onChange={(e) => set("model", e.target.value as SchemeInput["model"])}>
+                {Object.entries(MODEL_LABEL).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}
+              </select></span></label>
+            </div>
+            <p className="text-xs text-muted">{f.model === "tenant" ? t("Kiracı: kendi müşterilerinden aldığı hizmet ücretinin tamamı kendisinindir, salon gelirine girmez. Salona aylık kira öder; kira her ay otomatik alacak olarak yazılır.")
+              : f.model === "salary" ? t("Sabit maaş: aylık maaş takvim gününe bölünerek hak edişe eklenir; isterseniz hizmet/ürün yüzdesi de eklenir.")
+              : f.model === "freelance" ? t("Freelance: yalnız yaptığı hizmet ve sattığı üründen yüzde alır.")
+              : t("Yüzdeli: hizmet ve ürün satışından yüzde alır (günlük prim ya da ay sonu maaş olarak ödenir).")}</p>
+            {f.model === "tenant" && (<>
+              <fieldset className="grid gap-2 border border-line rounded-xl p-3">
+                <legend className="text-sm font-bold px-1">{t("Kira")}</legend>
+                <div className="grid grid-cols-2 gap-2">{N("monthlyRent", t("Aylık oda kirası"), "₺")}{N("rentDueDay", t("Ödeme günü (ayın kaçı)"), "")}</div>
+              </fieldset>
+              <fieldset className="grid gap-2 border border-line rounded-xl p-3">
+                <legend className="text-sm font-bold px-1">{t("Kartla ödemeler")}</legend>
+                <p className="text-xs text-muted">{t("Müşteri salonun POS cihazıyla ödediğinde: kesinti = tutar × (POS % + KDV %); bu kesintinin belirtilen payı kiracıdan düşülür.")}</p>
+                <div className="grid grid-cols-3 gap-2">{N("cardFeePercent", t("POS komisyonu"))}{N("cardVatPercent", t("KDV"))}{N("cardCostShare", t("Kiracının payı"))}</div>
+              </fieldset>
+            </>)}
+            {f.model === "salary" && (
+              <fieldset className="grid gap-2 border border-line rounded-xl p-3">
+                <legend className="text-sm font-bold px-1">{t("Sabit maaş")}</legend>
+                <div className="grid grid-cols-2 gap-2">{N("monthlySalary", t("Aylık maaş"), "₺")}</div>
+              </fieldset>
+            )}
             <fieldset className="grid gap-2 border border-line rounded-xl p-3">
               <legend className="text-sm font-bold px-1">{t("Kendi satışları")}</legend>
-              <div className="grid grid-cols-2 gap-2">{N("servicePercent", t("Hizmet"))}{N("productPercent", t("Ürün"))}</div>
+              <div className="grid grid-cols-2 gap-2">{f.model !== "tenant" && N("servicePercent", t("Hizmet"))}{N("productPercent", t("Ürün"))}</div>
+              {C("productProfitShare", t("Ürün yüzdesi kâr üzerinden (satış − alış maliyeti)"))}
+              {f.model !== "tenant" && N("ownClientBonus", t("Kendi getirdiği müşteride ek hizmet %'si"))}
               {C("serviceDeductDiscount", t("Hizmette indirim düşülmüş tutardan"))}
               {C("productDeductDiscount", t("Üründe indirim düşülmüş tutardan"))}
               {C("serviceDeductMaterials", t("Malzeme maliyeti düşülsün"))}

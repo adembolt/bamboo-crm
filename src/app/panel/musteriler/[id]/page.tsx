@@ -101,7 +101,7 @@ export default async function CustomerPage({ params }: PageProps<"/panel/musteri
           staffNames={(staff ?? []).map((x) => x.full_name)} me={me} canDeleteSessions={canWrite} />
         <section className="panel grid gap-3">
           <h2 className="text-lg font-bold">{t("Müşteri kartı")}</h2>
-          <CustomerEditForm customer={customer} canWrite={canWrite} />
+          <CustomerEditForm customer={customer} canWrite={canWrite} staff={staff ?? []} />
         </section>
         <ReferrerPanel customerId={id} referrer={referrer} invitedCount={invitedCount ?? 0} discount={Number(refOffer?.invitee_discount ?? 0)} canWrite={canWrite} />
         <NotesPanel customerId={id} canWrite={canWrite} legacy={customer.notes} notes={(notes ?? []).map((n) => ({ id: n.id, body: n.body, created_at: n.created_at, author: (n.author as { full_name: string } | null)?.full_name ?? null }))} />
