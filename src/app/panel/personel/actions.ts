@@ -117,7 +117,7 @@ export type SchemeInput = {
   companyServicePercent: number; companyProductPercent: number; companyDeductDiscount: boolean; companyExcludeOwn: boolean; companyOnlyOnShift: boolean;
   bookingServicePercent: number; bookingProductPercent: number; bookingExcludeOwn: boolean;
   dailyWage: number; dailyGuarantee: number; notes: string;
-  model: "percent" | "salary" | "freelance" | "tenant"; monthlySalary: number; productProfitShare: boolean; ownClientBonus: number; monthlyRent: number; rentDueDay: number;
+  model: "percent" | "salary" | "freelance" | "tenant"; monthlySalary: number; productProfitShare: boolean; ownClientBonus: number; monthlyRent: number; rentDueDay: number; cardFeePercent: number; cardVatPercent: number; cardCostShare: number;
 };
 export async function savePayScheme(i: SchemeInput) {
   const { supabase } = await requireManager();
@@ -133,6 +133,7 @@ export async function savePayScheme(i: SchemeInput) {
     model: (["percent", "salary", "freelance", "tenant"].includes(i.model) ? i.model : "percent") as "percent" | "salary" | "freelance" | "tenant",
     monthly_salary: Math.max(0, Number(i.monthlySalary) || 0), product_profit_share: !!i.productProfitShare, own_client_bonus: pc(i.ownClientBonus),
     monthly_rent: Math.max(0, Number(i.monthlyRent) || 0), rent_due_day: Math.max(1, Math.min(28, Math.round(Number(i.rentDueDay) || 15))),
+    card_fee_percent: pc(i.cardFeePercent), card_vat_percent: pc(i.cardVatPercent), card_cost_share: pc(i.cardCostShare),
   };
   const { error } = i.id ? await supabase.from("staff_pay_schemes").update(row).eq("id", i.id) : await supabase.from("staff_pay_schemes").insert(row);
   if (error) return { ok: false as const, error: error.message };

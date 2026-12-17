@@ -8,6 +8,11 @@ alter table public.staff_pay_schemes add column if not exists own_client_bonus n
 alter table public.staff_pay_schemes add column if not exists monthly_rent numeric(12,2) not null default 0;        -- kiracı: aylık oda kirası
 alter table public.staff_pay_schemes add column if not exists rent_due_day int not null default 15;                 -- kiracı: kiranın ödeneceği gün
 
+-- Kiracı: kartla ödenen hizmetlerde POS komisyonu + KDV kesintisi, bu kesintinin kiracıya düşen payı
+alter table public.staff_pay_schemes add column if not exists card_fee_percent numeric(5,2) not null default 3;    -- POS komisyonu %
+alter table public.staff_pay_schemes add column if not exists card_vat_percent numeric(5,2) not null default 20;   -- KDV % (ödenen tutar üzerinden)
+alter table public.staff_pay_schemes add column if not exists card_cost_share numeric(5,2) not null default 50;   -- kesintinin kiracıya düşen %'si
+
 -- Personelin işten ayrılış tarihi
 alter table public.staff add column if not exists left_at date;
 

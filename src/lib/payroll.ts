@@ -14,9 +14,11 @@ export type PayLine = {
   /** sabit aylık maaşın bu döneme düşen kısmı (takvim gününe oranla) */ salary: number;
   /** kendi getirdiği müşteriden ek prim */ clientBonus: number;
   /** kiracı: kendi müşterilerinden aldığı hizmet cirosu (tamamı kendisinin; salon gelirine girmez, "Ödenecek"e dahil değil) */ tenantRevenue: number;
+  /** kiracı: bu cironun salonun POS'una kartla gelen kısmı (salon kiracıya borçlu) */ tenantCard: number;
+  /** kiracı: kart kesintisinin (POS + KDV) kiracıya düşen payı */ tenantCardCost: number;
   total: number; serviceSales: number; productSales: number; days: number; scheme: StaffPayScheme | null };
 
-type Item = { staff_id: string | null; kind: string; qty: number; unit_price: number; total: number; material_cost: number; unit_cost: number; sale_date: string; author: string | null; owner: string | null };
+type Item = { staff_id: string | null; kind: string; qty: number; unit_price: number; total: number; material_cost: number; unit_cost: number; sale_date: string; author: string | null; owner: string | null; cardRatio: number };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const daysInMonth = (d: string) => new Date(Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)), 0)).getUTCDate();
@@ -25,7 +27,7 @@ export async function computePayroll(supabase: SupabaseClient<Database>, from: s
   const [{ data: staff }, { data: schemes }, itemsRes, { data: settings }, { data: sched }, { data: dayRows }, { data: offs }] = await Promise.all([
     supabase.from("staff").select("id, pay_percent, product_percent, schedule_mode, is_active, left_at"),
     supabase.from("staff_pay_schemes").select("*").order("valid_from", { ascending: false }),
-    supabase.from("sale_items").select("staff_id, kind, qty, unit_price, total, material_cost, unit_cost, product:products(cost_price), visit_item:visit_items(booked_by_staff_id), sale:sales!inner(sale_date, visit_id, customer:customers(owner_staff_id), visit:visits!sales_visit_id_fkey(items:visit_items(booked_by_staff_id)))").gte("sale.sale_date", from).lte("sale.sale_date", to).limit(20000),
+    supabase.from("sale_items").select("staff_id, kind, qty, unit_price, total, material_cost, unit_cost, product:products(cost_price), visit_item:visit_items(booked_by_staff_id), sale:sales!inner(sale_date, visit_id, total, payments:sale_payments(method, amount), customer:customers(owner_staff_id), visit:visits!sales_visit_id_fkey(items:visit_items(booked_by_staff_id)))").gte("sale.sale_date", from).lte("sale.sale_date", to).limit(20000),
     supabase.from("settings").select("open_time, close_time").eq("id", 1).single(),
     supabase.from("staff_schedules").select("staff_id, weekday, start_time, end_time"),
     supabase.from("staff_day_hours").select("staff_id, day, start_time, end_time").gte("day", from).lte("day", to),
@@ -33,7 +35,7 @@ export async function computePayroll(supabase: SupabaseClient<Database>, from: s
   ]);
 
   // Randevuyu oluşturan: DIKIDI'den gelen kalemde booked_by_staff_id; CRM'de ziyareti açan kullanıcının personel kaydı
-  type Raw = { staff_id: string | null; kind: string; qty: number; unit_price: number; total: number; material_cost: number; unit_cost: number | null; product: { cost_price: number | null } | null; visit_item: { booked_by_staff_id: string | null } | null; sale: { sale_date: string; visit_id: string | null; customer: { owner_staff_id: string | null } | null; visit: { items: { booked_by_staff_id: string | null }[] } | null } };
+  type Raw = { staff_id: string | null; kind: string; qty: number; unit_price: number; total: number; material_cost: number; unit_cost: number | null; product: { cost_price: number | null } | null; visit_item: { booked_by_staff_id: string | null } | null; sale: { sale_date: string; visit_id: string | null; total: number; payments: { method: string; amount: number }[] | null; customer: { owner_staff_id: string | null } | null; visit: { items: { booked_by_staff_id: string | null }[] } | null } };
   const raw = (itemsRes.data ?? []) as unknown as Raw[];
   const visitAuthor = (r: Raw) => r.visit_item?.booked_by_staff_id ?? r.sale.visit?.items?.find((i) => i.booked_by_staff_id)?.booked_by_staff_id ?? null;
   const visitIds = [...new Set(raw.filter((r) => !visitAuthor(r) && r.sale.visit_id).map((r) => r.sale.visit_id!))];
@@ -48,6 +50,8 @@ export async function computePayroll(supabase: SupabaseClient<Database>, from: s
   const items: Item[] = raw.map((r) => ({
     staff_id: r.staff_id, kind: r.kind, qty: Number(r.qty), unit_price: Number(r.unit_price), total: Number(r.total), material_cost: Number(r.material_cost ?? 0),
     unit_cost: Number(r.unit_cost ?? r.product?.cost_price ?? 0), owner: r.sale.customer?.owner_staff_id ?? null,
+    // satışın kartla ödenen oranı (karışık ödemede kalemlere orantılı dağıtılır)
+    cardRatio: (() => { const pays = r.sale.payments ?? []; const all = pays.reduce((a, p) => a + Number(p.amount), 0); const card = pays.filter((p) => p.method === "card").reduce((a, p) => a + Number(p.amount), 0); return all > 0 ? Math.min(1, card / all) : 0; })(),
     sale_date: r.sale.sale_date, author: visitAuthor(r) ?? (r.sale.visit_id ? creatorStaff.get(r.sale.visit_id) ?? null : null),
   })).filter((i) => i.kind === "service" || i.kind === "product" || i.kind === "package");
 
@@ -71,7 +75,7 @@ export async function computePayroll(supabase: SupabaseClient<Database>, from: s
 
   const out = new Map<string, PayLine>();
   for (const s of staff ?? []) {
-    const line: PayLine = { byDay: [], own: 0, company: 0, booking: 0, fixed: 0, guarantee: 0, salary: 0, clientBonus: 0, tenantRevenue: 0, total: 0, serviceSales: 0, productSales: 0, days: 0, scheme: null };
+    const line: PayLine = { byDay: [], own: 0, company: 0, booking: 0, fixed: 0, guarantee: 0, salary: 0, clientBonus: 0, tenantRevenue: 0, tenantCard: 0, tenantCardCost: 0, total: 0, serviceSales: 0, productSales: 0, days: 0, scheme: null };
     for (const day of days) {
       if (s.left_at && day > s.left_at) continue; // işten ayrıldıktan sonra hak ediş yok
       const its = byDay.get(day) ?? [];
@@ -91,7 +95,13 @@ export async function computePayroll(supabase: SupabaseClient<Database>, from: s
           continue;
         }
         if (i.staff_id === s.id) {
-          if (tenant && !isProd) { line.tenantRevenue += net; continue; } // hizmet cirosunun tamamı kiracının; ayrıca hesaplanır
+          if (tenant && !isProd) { // hizmet cirosunun tamamı kiracının; kartla gelen kısım salondan alacağı, kesintinin payı ondan düşer
+            line.tenantRevenue += net;
+            const card = net * i.cardRatio;
+            line.tenantCard += card;
+            line.tenantCardCost += card * (Number(sc.card_fee_percent) + Number(sc.card_vat_percent)) / 100 * Number(sc.card_cost_share) / 100;
+            continue;
+          }
           // ürün: kâr payı modelinde satış (indirim düşülmüş) − alış maliyeti üzerinden
           const base = isProd
             ? (sc.product_profit_share ? Math.max(0, net - i.unit_cost * i.qty) : (sc.product_deduct_discount ? net : gross))
@@ -115,7 +125,7 @@ export async function computePayroll(supabase: SupabaseClient<Database>, from: s
     }
     line.total = r2(line.own + line.company + line.booking + line.fixed + line.guarantee + line.salary + line.clientBonus);
     line.own = r2(line.own); line.company = r2(line.company); line.booking = r2(line.booking); line.fixed = r2(line.fixed); line.guarantee = r2(line.guarantee);
-    line.salary = r2(line.salary); line.clientBonus = r2(line.clientBonus); line.tenantRevenue = r2(line.tenantRevenue);
+    line.salary = r2(line.salary); line.clientBonus = r2(line.clientBonus); line.tenantRevenue = r2(line.tenantRevenue); line.tenantCard = r2(line.tenantCard); line.tenantCardCost = r2(line.tenantCardCost);
     line.serviceSales = r2(line.serviceSales); line.productSales = r2(line.productSales);
     out.set(s.id, line);
   }

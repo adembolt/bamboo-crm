@@ -23,6 +23,14 @@ const d: Record<string, [string, string]> = {
   "Kendi müşteri primi": ["Own-client bonus", "Бонус за своих клиентов"],
   "Kiracı cirosu": ["Tenant revenue", "Выручка арендатора"],
   "Kiracının kendi müşterilerinden aldığı hizmet ücreti. Tamamı kiracınındır; salon gelirine ve yukarıdaki \"Ödenecek\" tutarına dahil değildir.": ["Service fees the tenant took from own clients. All of it is the tenant's; not in salon revenue or \"To pay\" above.", "Оплата за услуги клиентов арендатора. Всё принадлежит арендатору; не входит в доход салона и «К выплате»."],
+  "Kartla ödemeler": ["Card payments", "Оплата картой"],
+  "Müşteri salonun POS cihazıyla ödediğinde: kesinti = tutar × (POS % + KDV %); bu kesintinin belirtilen payı kiracıdan düşülür.": ["When the client pays on the salon POS: deduction = amount × (POS % + VAT %); the given share is charged to the tenant.", "При оплате через POS салона: удержание = сумма × (POS % + НДС %); указанная доля списывается с арендатора."],
+  "POS komisyonu": ["POS fee", "Комиссия POS"],
+  "KDV": ["VAT", "НДС"],
+  "Kiracının payı": ["Tenant's share", "Доля арендатора"],
+  "Kartla salonun POS'una gelen": ["Paid by card on salon POS", "Оплачено картой через POS салона"],
+  "Kart kesintisi payı (POS + KDV)": ["Card deduction share (POS + VAT)", "Доля удержания (POS + НДС)"],
+  "Salonun kiracıya ödeyeceği kart tutarı": ["Card amount salon owes tenant", "Сумма по картам к выплате арендатору"],
   "Getiren personel": ["Brought in by", "Привёл сотрудник"],
 };
 export default d;
