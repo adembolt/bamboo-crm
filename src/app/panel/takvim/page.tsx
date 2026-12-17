@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BambooLogo } from "@/components/logo";
 import { PRICE_RULE_COLUMNS, type PriceRule } from "@/lib/flex-price";
 import { requireSession } from "@/lib/auth";
 import { loadDay, loadServicesForPicker } from "@/lib/queries/calendar";
@@ -109,6 +110,13 @@ export default async function CalendarPage({ searchParams }: PageProps<"/panel/t
       {view === "month" ? <MonthView date={d} counts={counts} /> : view === "list" ? <ListView date={d} items={day.items} staff={day.staff} /> : <CalendarShell side={<>
           <MiniCalendar date={d} busyDays={busyDays} />
           <DaySummary s={summary} canSeeMoney={canWrite} />
+          <section className="panel grid place-items-center gap-3 py-8 text-center" aria-label="Bamboo Beauty Lifes">
+            <BambooLogo size={150} />
+            <div className="leading-tight">
+              <div className="font-display text-2xl font-bold text-green">Bamboo Beauty Lifes</div>
+              <div className="text-sm text-muted mt-1">Beauty &amp; Wellness · Marmaris</div>
+            </div>
+          </section>
         </>}>
         <DayCalendar
           key={(isWeek ? `w${weekStart}${weekStaffId}` : `d${d}`) + (typeof sp.open === "string" ? sp.open : "") + (typeof sp.new === "string" ? sp.new : "") + (sp.add === "1" ? "a" : "")}
