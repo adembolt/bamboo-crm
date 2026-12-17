@@ -89,7 +89,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/panel/t
       <MobileFabs backHref={backHref} canWrite={canWrite} view={view} date={d} />
       <header className="max-md:hidden flex items-center gap-3 flex-wrap">
         {view !== "month" && <Link className="btn ghost sm" href={q(addDays(d, -step))} aria-label={isWeek ? t("Önceki hafta") : t("Önceki gün")}>‹</Link>}
-        {view !== "month" && <h1 className="text-xl font-bold num">{title}</h1>}
+        {view !== "month" && <h1 className="text-lg font-bold num whitespace-nowrap">{title}</h1>}
         {view !== "month" && <Link className="btn ghost sm" href={q(addDays(d, step))} aria-label={isWeek ? t("Sonraki hafta") : t("Sonraki gün")}>›</Link>}
         {view !== "month" && (isWeek ? !weekDates.includes(todayIso()) : d !== todayIso()) && <TodayButton href={q(todayIso())} isWeek={isWeek} diffDays={Math.round((new Date(`${isWeek ? weekDates[0] : d}T12:00:00Z`).getTime() - new Date(`${isWeek ? addDays(todayIso(), 1 - weekdayOf(todayIso())) : todayIso()}T12:00:00Z`).getTime()) / 86400000)} />}
         <div className="flex gap-1 bg-sunk p-1 rounded-lg" role="tablist" aria-label={t("Görünüm")}>
@@ -98,10 +98,10 @@ export default async function CalendarPage({ searchParams }: PageProps<"/panel/t
           {tab("month", t("Ay"), `/panel/takvim?d=${d}&v=month`)}
           {tab("list", t("Liste"), `/panel/takvim?d=${d}&v=list`)}
         </div>
-        <div className="ml-auto flex items-center gap-2 flex-wrap w-full sm:w-auto">
+        <div className="ml-auto flex items-center gap-2">
         {canWrite && <FreeSlotFinder date={d} services={picker.services.map((s) => ({ ...s, price: Number(s.price) }))} staff={day.staff.map((s) => ({ id: s.id, full_name: s.full_name, color: s.color }))} staffServices={staffServices} />}
         <AppointmentSearch />
-        <form action="/panel/takvim">
+        <form action="/panel/takvim" className={view === "day" ? "lg:hidden" : ""}>
           {isWeek && <><input type="hidden" name="v" value="week" /><input type="hidden" name="s" value={weekStaffId} /></>}
           {(view === "month" || view === "list") && <input type="hidden" name="v" value={view} />}
           <span className="inp"><input type="date" name="d" defaultValue={d} /></span>
