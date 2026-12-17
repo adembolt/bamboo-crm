@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { NewApptButton } from "./new-appt-button";
 import { BambooLogo } from "@/components/logo";
 import { PRICE_RULE_COLUMNS, type PriceRule } from "@/lib/flex-price";
 import { requireSession } from "@/lib/auth";
@@ -105,6 +106,8 @@ export default async function CalendarPage({ searchParams }: PageProps<"/panel/t
           {(view === "month" || view === "list") && <input type="hidden" name="v" value={view} />}
           <span className="inp"><input type="date" name="d" defaultValue={d} /></span>
         </form>
+        {canWrite && view !== "month" && view !== "list" && <NewApptButton />}
+        {canWrite && <Link href={`/panel/kasa?d=${d}`} className="dk-btn dk-green">{t("Satış oluştur")}</Link>}
         </div>
       </header>
       {view === "month" ? <MonthView date={d} counts={counts} /> : view === "list" ? <ListView date={d} items={day.items} staff={day.staff} /> : <CalendarShell side={<>

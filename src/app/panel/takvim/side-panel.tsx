@@ -29,7 +29,7 @@ export async function MiniCalendar({ date, busyDays }: { date: string; busyDays:
       <div className="grid grid-cols-7 text-center text-xs text-muted font-semibold">{WD.map((w, i) => <span key={w} className={i >= 5 ? "text-bad" : ""}>{w}</span>)}</div>
       <div className="grid grid-cols-7 gap-y-1 text-center text-[15px]">
         {cells.map((c, i) => c ? (
-          <Link key={c} href={`/panel/takvim?d=${c}`} className={`relative mx-auto w-9 h-9 grid place-items-center rounded-full ${c === date ? "bg-green text-white font-bold" : c === today ? "ring-1 ring-green font-bold" : "hover:bg-sunk"} ${i % 7 >= 5 && c !== date ? "text-bad" : ""}`}>
+          <Link key={c} href={`/panel/takvim?d=${c}`} className={`relative mx-auto w-9 h-9 grid place-items-center rounded-[5px] ${c === date ? "bg-[#3b8ff5] text-white font-bold" : c === today ? "ring-1 ring-[#3b8ff5] font-bold" : "hover:bg-sunk"} ${i % 7 >= 5 && c !== date ? "text-bad" : ""}`}>
             {Number(c.slice(8))}
             {busyDays.has(c) && c !== date && <span className="absolute bottom-1 w-1.5 h-1.5 rounded-full bg-gold" />}
           </Link>
