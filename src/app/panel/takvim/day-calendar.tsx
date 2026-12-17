@@ -22,7 +22,7 @@ import type { PriceRule } from "@/lib/flex-price";
 type ServiceLite = { id: string; category_id: string | null; code: string | null; name_tr: string; name_en: string; name_ru?: string | null; duration_min: number; buffer_min: number; price: number; kind: string };
 type CategoryLite = { id: string; name_tr: string; name_en?: string | null; name_ru?: string | null; sort_order: number; color: string };
 
-const PX_DESKTOP = 2; // 15 dk = 30px
+const PX_DESKTOP = 1.7; // DIKIDI gibi: 1 saat ≈ 100px
 const PX_MOBILE = 1.2; // telefonda DIKIDI gibi daha sık: 1 saat = 72px
 
 /** Telefon genişliği (768px altı) */
@@ -69,6 +69,7 @@ export function DayCalendar(props: {
   const isMobile = useIsMobile();
   const ppm = isMobile ? PX_MOBILE : PX_DESKTOP;
   const [filterOpen, setFilterOpen] = useState(false);
+  const [deskFilter, setDeskFilter] = useState(false); // masaüstü: personel seçim listesi
   const lang = useLang();
   const router = useRouter();
   const svcById = useMemo(() => new Map(props.services.map((s) => [s.id, s])), [props.services]);
@@ -280,10 +281,24 @@ export function DayCalendar(props: {
   const hiddenWithItems = week ? [] : staff.filter((s) => hidden.has(s.id) && (byStaff.m.get(s.id)?.length ?? 0) > 0);
   if (!week && byStaff.unassigned.length) columns.push({ key: "none", date, staffId: null, name: t("Atanmamış"), title: "", color: "#9aa69c", photo: null, kind: "staff", items: byStaff.unassigned });
 
+  /** Saat ekseni. Masaüstü: DIKIDI gibi tam saatler büyük ve koyu, yarım saatler küçük; solda ve sağda. */
+  const timeAxis = (side: "left" | "right") => (
+    <div className={`relative bg-surface sticky z-10 ${side === "left" ? "left-0 border-r" : "right-0 border-l"} border-line`} style={{ height: totalMin * ppm, backgroundImage: isMobile ? `repeating-linear-gradient(to bottom, transparent 0, transparent ${60 * ppm - 1}px, var(--line) ${60 * ppm - 1}px, var(--line) ${60 * ppm}px)` : undefined }}>
+      {side === "left" && now && columns.some((c) => c.date === now.date) && now.min >= openMin && now.min <= closeMin && <div className="absolute right-0 px-1 text-[10px] font-bold text-white rounded-l -translate-y-1/2 z-10" style={{ top: (now.min - openMin) * ppm, background: "var(--bad)" }}>{hhmm(now.min)}</div>}
+      {Array.from({ length: Math.floor(totalMin / 30) + 1 }, (_, i) => openMin + i * 30).filter((m) => m % 30 === 0 && (!isMobile || m % 60 === 0)).map((m) => isMobile ? (
+        <div key={m} className="absolute left-0 right-0 text-center text-[13px] text-muted num" style={{ top: (m - openMin) * ppm + 4 }}>{hhmm(m)}</div>
+      ) : (
+        <div key={m} className={`absolute left-0 right-0 text-center num -translate-y-1/2 ${m % 60 === 0 ? "text-[15px] font-semibold text-ink/80" : "text-[11px] text-muted/70"}`} style={{ top: (m - openMin) * ppm }}>
+          {hhmm(m)}
+        </div>
+      ))}
+    </div>
+  );
+
   return (
     <div className="panel p-0 overflow-hidden cal-light max-md:rounded-none max-md:border-x-0 max-md:border-b-0">
       <div className="max-md:hidden flex items-center gap-2 flex-wrap px-3 py-2 border-b border-line bg-surface" aria-label={t("Takvimde görünen personel")}>
-        <span className="eyebrow mr-1">{week ? t("Uzman") : t("Göster")}</span>
+        {week && <span className="eyebrow mr-1">{t("Uzman")}</span>}
         {week && staff.map((s) => (
           <button key={s.id} type="button" onClick={() => router.push(`/panel/takvim?v=week&d=${date}&s=${s.id}`)} aria-pressed={s.id === week.staffId}
             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition ${s.id === week.staffId ? "bg-green-soft border-green text-ink" : "bg-surface border-line text-muted hover:text-ink"}`}>
@@ -291,27 +306,40 @@ export function DayCalendar(props: {
             {(() => { const n = items.filter((it) => it.staff_id === s.id && it.status !== "cancelled").length; return n ? <span className="num opacity-70">·{n}</span> : null; })()}
           </button>
         ))}
-        {!week && staff.map((s) => {
-          const on = !hidden.has(s.id);
-          const n = byStaff.m.get(s.id)?.length ?? 0;
-          return (
-            <button key={s.id} type="button" onClick={() => toggleStaff(s.id)} aria-pressed={on}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition ${on ? "bg-surface border-line text-ink" : "bg-sunk border-transparent text-muted line-through"}`}
-              title={on ? t("Gizle") : t("Göster")}>
-              <span className="w-2.5 h-2.5 rounded-full" style={{ background: on ? s.color : "var(--line)" }} />
-              {s.full_name.split(" ")[0]}{n > 0 && <span className="num opacity-70">·{n}</span>}
-            </button>
-          );
-        })}
-        {!week && <span className="ml-auto flex gap-1">
-          {hidden.size > 0 && <button type="button" className="btn ghost sm" onClick={() => persistHidden(new Set())}>{t("Tümünü göster")}</button>}
-          <button type="button" className="btn ghost sm" onClick={() => persistHidden(new Set(staff.filter((s) => !hoursOf.get(s.id)?.working && !(byStaff.m.get(s.id)?.length)).map((s) => s.id)))}>{t("Sadece bugün çalışanlar")}</button>
-          <button type="button" className="btn ghost sm" onClick={() => persistHidden(new Set(staff.filter((s) => !(byStaff.m.get(s.id)?.length)).map((s) => s.id)))}>{t("Sadece randevusu olanlar")}</button>
-        </span>}
+        {!week && <div className="relative">
+          <button type="button" onClick={() => setDeskFilter((o) => !o)} aria-expanded={deskFilter}
+            className="inline-flex items-center gap-2 h-[34px] px-3 rounded border border-line bg-surface text-sm font-semibold hover:bg-sunk">
+            {hidden.size ? t("Seçili personel") : t("Tüm personel")}
+            <span className="num rounded-full bg-sunk px-1.5 text-[12px]">{staff.length - hidden.size}</span>
+            <span aria-hidden className="text-[10px] text-muted">▾</span>
+          </button>
+          {deskFilter && <>
+            <div className="fixed inset-0 z-40" onClick={() => setDeskFilter(false)} />
+            <div className="absolute left-0 top-[40px] z-50 w-72 rounded-lg border border-line bg-surface shadow-card p-2 grid gap-1">
+              {staff.map((s) => {
+                const on = !hidden.has(s.id);
+                const n = byStaff.m.get(s.id)?.length ?? 0;
+                return (
+                  <label key={s.id} className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-sunk cursor-pointer text-sm">
+                    <input type="checkbox" checked={on} onChange={() => toggleStaff(s.id)} />
+                    <StaffAvatar staff={{ id: s.id, full_name: s.full_name, color: s.color, photo_url: s.photo_url }} size={24} />
+                    <span className="flex-1 truncate">{s.full_name}</span>
+                    {n > 0 && <span className="num text-xs text-muted">{t("{n} randevu", { n })}</span>}
+                  </label>
+                );
+              })}
+              <div className="border-t border-line pt-2 mt-1 grid gap-1">
+                <button type="button" className="btn ghost sm justify-start" onClick={() => persistHidden(new Set())}>{t("Tümünü göster")}</button>
+                <button type="button" className="btn ghost sm justify-start" onClick={() => persistHidden(new Set(staff.filter((s) => !hoursOf.get(s.id)?.working && !(byStaff.m.get(s.id)?.length)).map((s) => s.id)))}>{t("Sadece bugün çalışanlar")}</button>
+                <button type="button" className="btn ghost sm justify-start" onClick={() => persistHidden(new Set(staff.filter((s) => !(byStaff.m.get(s.id)?.length)).map((s) => s.id)))}>{t("Sadece randevusu olanlar")}</button>
+              </div>
+            </div>
+          </>}
+        </div>}
         {hiddenLoaded && hiddenWithItems.length > 0 && <span className="w-full text-[11px] text-warn">{t("Gizli ama bugün randevusu olan: {names}", { names: hiddenWithItems.map((s) => s.full_name).join(", ") })}</span>}
       </div>
       <div ref={scrollRef} className="overflow-auto max-h-[calc(100dvh-150px)] min-h-[420px] max-md:max-h-[calc(100dvh-262px)] max-md:min-h-[320px] overscroll-contain">
-        <div style={{ paddingBottom: isMobile ? 96 : 0, display: "grid", gridTemplateColumns: `${isMobile ? 40 : 46}px repeat(${columns.length}, minmax(${isMobile ? 112 : columns.length > 6 ? 96 : 120}px, 1fr))` }}>
+        <div style={{ paddingBottom: isMobile ? 96 : 0, display: "grid", gridTemplateColumns: isMobile ? `40px repeat(${columns.length}, minmax(112px, 1fr))` : `58px repeat(${columns.length}, minmax(132px, 1fr)) 58px` }}>
           {/* başlıklar */}
           <div className="sticky top-0 left-0 z-30 bg-surface border-b border-line grid place-items-center">
             {isMobile && <button type="button" onClick={() => setFilterOpen(true)} aria-label={t("Takvimde görünen personel")} className="w-10 h-10 grid place-items-center text-muted">
@@ -329,28 +357,21 @@ export function DayCalendar(props: {
             </div>
           ) : (
             <div key={c.key} className="sticky top-0 z-20 bg-surface border-b border-l border-line px-1.5 py-2 min-w-0" title={`${c.name}${c.title ? " · " + c.title : ""}`}>
-              <div className="flex flex-col items-center text-center gap-1 min-w-0">
-                {c.staffId ? <StaffAvatar staff={{ id: c.staffId, full_name: c.name, color: c.color, photo_url: c.photo }} size={isMobile ? 44 : 36} editable={props.canManage && !isMobile} /> : <span className="w-9 h-9 rounded-full flex-none grid place-items-center text-muted" style={{ background: "var(--sunk)" }}>?</span>}
-                <div className="min-w-0 w-full leading-tight">
-                  <div className="font-semibold truncate text-[13px] max-md:text-[14px] max-md:font-medium">{c.name}</div>
-                  {!isMobile && <div className="text-[10px] text-muted truncate">{c.title || t("{n} randevu", { n: c.items.length })}</div>}
+              <div className={isMobile ? "flex flex-col items-center text-center gap-1 min-w-0" : "flex flex-row items-center text-left gap-2 min-w-0"}>
+                {c.staffId ? <StaffAvatar staff={{ id: c.staffId, full_name: c.name, color: c.color, photo_url: c.photo }} size={isMobile ? 44 : 34} editable={props.canManage && !isMobile} /> : <span className="w-9 h-9 rounded-full flex-none grid place-items-center text-muted" style={{ background: "var(--sunk)" }}>?</span>}
+                <div className="min-w-0 flex-1 leading-tight">
+                  <div className="font-semibold truncate text-[13.5px] max-md:text-[14px] max-md:font-medium">{c.name}</div>
+                  
                   {!isMobile && c.staffId && hoursLine(c.staffId, c.date, c.items)}
                 </div>
               </div>
             </div>
           ))}
 
-          {/* saat ekseni */}
-          <div className="relative border-r border-line sticky left-0 z-10 bg-surface" style={{ height: totalMin * ppm, backgroundImage: isMobile ? `repeating-linear-gradient(to bottom, transparent 0, transparent ${60 * ppm - 1}px, var(--line) ${60 * ppm - 1}px, var(--line) ${60 * ppm}px)` : undefined }}>
-            {now && columns.some((c) => c.date === now.date) && now.min >= openMin && now.min <= closeMin && <div className="absolute right-0 px-1 text-[10px] font-bold text-white rounded-l -translate-y-1/2 z-10" style={{ top: (now.min - openMin) * ppm, background: "var(--bad)" }}>{hhmm(now.min)}</div>}
-            {Array.from({ length: Math.floor(totalMin / GRID_MIN) + 1 }, (_, i) => openMin + i * GRID_MIN).filter((m) => !isMobile || m % 60 === 0).map((m) => isMobile ? (
-              <div key={m} className="absolute left-0 right-0 text-center text-[13px] text-muted num" style={{ top: (m - openMin) * ppm + 4 }}>{hhmm(m)}</div>
-            ) : (
-              <div key={m} className={`absolute left-0 right-0 px-2 -translate-y-1/2 ${m % 60 === 0 ? "text-[11px] text-muted font-semibold" : m % 30 === 0 ? "text-[10px] text-muted/80" : "text-[9px] text-muted/50"}`} style={{ top: (m - openMin) * ppm }}>
-                {m % 60 === 0 || m % 30 === 0 ? hhmm(m) : `:${String(m % 60).padStart(2, "0")}`}
-              </div>
-            ))}
-          </div>
+          {!isMobile && <div className="sticky top-0 right-0 z-30 bg-surface border-b border-l border-line" />}
+
+          {/* saat ekseni (masaüstünde DIKIDI gibi solda ve sağda) */}
+          {timeAxis("left")}
 
           {/* sütunlar */}
           {columns.map((col) => (
@@ -360,7 +381,7 @@ export function DayCalendar(props: {
               data-staff={col.staffId ?? ""}
               data-date={col.date}
               className={`relative border-l border-line ${drag?.active && drag.mode === "move" && drag.curStaff === col.staffId && drag.curDate === col.date ? "bg-green-soft/40" : ""}`}
-              style={{ height: totalMin * ppm, backgroundImage: isMobile ? `repeating-linear-gradient(to bottom, transparent 0, transparent ${60 * ppm - 1}px, var(--line) ${60 * ppm - 1}px, var(--line) ${60 * ppm}px)` : `repeating-linear-gradient(to bottom, transparent 0, transparent ${GRID_MIN * ppm - 1}px, color-mix(in srgb, var(--line) 55%, transparent) ${GRID_MIN * ppm - 1}px, color-mix(in srgb, var(--line) 55%, transparent) ${GRID_MIN * ppm}px), repeating-linear-gradient(to bottom, transparent 0, transparent ${60 * ppm - 1}px, var(--line) ${60 * ppm - 1}px, var(--line) ${60 * ppm}px)` }}
+              style={{ height: totalMin * ppm, backgroundImage: isMobile ? `repeating-linear-gradient(to bottom, transparent 0, transparent ${60 * ppm - 1}px, var(--line) ${60 * ppm - 1}px, var(--line) ${60 * ppm}px)` : `repeating-linear-gradient(to bottom, transparent 0, transparent ${30 * ppm - 1}px, color-mix(in srgb, var(--line) 60%, transparent) ${30 * ppm - 1}px, color-mix(in srgb, var(--line) 60%, transparent) ${30 * ppm}px), repeating-linear-gradient(to bottom, transparent 0, transparent ${60 * ppm - 1}px, var(--line) ${60 * ppm - 1}px, var(--line) ${60 * ppm}px)` }}
               onClick={(e) => {
                 if ((e.target as HTMLElement).closest("[data-item]")) return;
                 const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -410,15 +431,15 @@ export function DayCalendar(props: {
                     onClick={() => { if (suppressClick.current) return; setSelectedVisit(it.visit_id); }}
                     onPointerDown={(e) => beginDrag(e, it, "move")}
                     onContextMenu={(e) => { e.preventDefault(); setMenuErr(""); setMenu({ x: Math.min(e.clientX, window.innerWidth - 230), y: Math.min(e.clientY, window.innerHeight - 330), it }); }}
-                    className={`absolute left-1 right-1 rounded-lg max-md:rounded-xl text-left px-2 py-1 max-md:px-2.5 max-md:py-1.5 overflow-hidden shadow-card border select-none flex flex-col justify-start items-stretch gap-px ${canDrag ? "cursor-grab active:cursor-grabbing" : ""} ${isDragged && drag.mode === "move" ? "opacity-40" : ""}`}
+                    className={`absolute left-[3px] right-[3px] rounded-[4px] max-md:left-1 max-md:right-1 max-md:rounded-xl text-left px-2 py-1 max-md:px-2.5 max-md:py-1.5 overflow-hidden border select-none flex flex-col justify-start items-stretch gap-px ${canDrag ? "cursor-grab active:cursor-grabbing" : ""} ${isDragged && drag.mode === "move" ? "opacity-40" : ""}`}
                     style={{
                       top, height: hh, zIndex: isDragged ? 15 : undefined,
                       background: it.status === "no_show" ? "var(--bad-bg)" : it.visit.color ? `color-mix(in srgb, ${it.visit.color} 45%, var(--surface))` : it.status === "completed" || it.status === "arrived" ? "var(--sage-deep)" : "var(--sage)",
                       backgroundImage: it.break_min > 0 ? `repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--muted) 25%, transparent) 5px 7px)` : undefined,
                       backgroundSize: it.break_min > 0 ? `100% ${it.break_min * ppm}px` : undefined,
                       backgroundPosition: "bottom", backgroundRepeat: "no-repeat",
-                      borderColor: isMobile ? "transparent" : col.color, borderLeftWidth: isMobile ? 0 : 4,
-                      color: isMobile && it.status !== "no_show" && !it.visit.color ? "var(--sage-ink)" : undefined,
+                      borderColor: "transparent", borderLeftWidth: 0,
+                      color: it.status !== "no_show" && !it.visit.color ? "var(--sage-ink)" : undefined,
                     }}
                     title={[`${it.first_visit ? "★ " + t("Yeni müşteri") + " · " : ""}${c ? fullName(c) : t("Müşteri yok")}${c?.phone ? " · " + c.phone : ""}`, `${fmtTime(it.starts_at)}–${fmtTime(it.ends_at)} · ${svcName(it)}`, `${t(STATUS_LABEL[it.status])}${it.price ? " · " + money(Number(it.price) - Number(it.discount || 0)) : ""}`, it.visit.notes || it.notes || ""].filter(Boolean).join("\n")}
                   >
@@ -441,19 +462,21 @@ export function DayCalendar(props: {
                       {c?.phone && hh >= 52 && <div className="text-[12.5px] num leading-tight truncate opacity-90">{c.phone}</div>}
                       {hh >= 70 && <div className={`text-[12.5px] leading-tight opacity-90 break-words ${hh >= 130 ? "line-clamp-5" : hh >= 100 ? "line-clamp-3" : "line-clamp-1"}`}>{svcName(it)}</div>}
                     </> : <>
-                    <div className="text-[12px] font-bold leading-tight flex items-start gap-1 min-w-0">
-                      <StatusDot status={it.status} t={t} />
-                      <span className={hh >= 56 ? "line-clamp-2 break-words" : "truncate"}>{c ? fullName(c) : t("Müşteri yok")}</span>
-                      {it.first_visit && <NewBadge t={t} />}
+                    {/* masaüstü: DIKIDI kartı — saat, ad, telefon, hizmet */}
+                    <div className="text-[12px] num leading-tight flex items-center gap-1 min-w-0">
+                      <span className="opacity-80 truncate">{isDragged && drag.mode === "resize" ? `${fmtTime(it.starts_at)}–${hhmm(a + drag.curDur)} · ${duration(drag.curDur, lang)}` : fmtTime(it.starts_at)}</span>
+                      <span className="ml-auto flex-none flex items-center gap-1">
+                        {(c?.no_show_count ?? 0) > 0 && <span className="text-bad font-bold" title={t("Gelmeme sayısı: {n}", { n: c!.no_show_count })}>⚠{c!.no_show_count}</span>}
+                        {multi && <span title={t("Bu ziyarette birden fazla hizmet var")}>⧉</span>}
+                        {(it.notes || it.visit.notes) && <span title={it.visit.notes || it.notes}>✎</span>}
+                        {it.visit.source === "online" && <span title={t("Online randevu")}>🌐</span>}
+                        {it.first_visit && <NewBadge t={t} />}
+                        <StatusDot status={it.status} t={t} />
+                      </span>
                     </div>
-                    <div className="text-[11px] num leading-tight truncate opacity-80">
-                      {isDragged && drag.mode === "resize" ? `${fmtTime(it.starts_at)}–${hhmm(a + drag.curDur)} · ${duration(drag.curDur, lang)}` : `${fmtTime(it.starts_at)}–${fmtTime(it.ends_at)}`}
-                      {it.visit.source === "online" && <span title={t("Online randevu")}> · 🌐</span>}
-                      {(it.notes || it.visit.notes) && <span title={it.visit.notes || it.notes}> · ✎</span>}
-                      {multi && <span title={t("Bu ziyarette birden fazla hizmet var")}> · ⧉</span>}
-                      {(c?.no_show_count ?? 0) > 0 && <span className="text-bad" title={t("Gelmeme sayısı: {n}", { n: c!.no_show_count })}> · ⚠{c!.no_show_count}</span>}
-                    </div>
-                    {hh >= 44 && <div className={`text-[11px] text-muted leading-tight ${hh >= 80 ? "line-clamp-3" : hh >= 60 ? "line-clamp-2" : "truncate"}`}>{svcName(it)}</div>}
+                    <div className={`text-[13px] font-bold leading-tight ${hh >= 64 ? "line-clamp-2 break-words" : "truncate"}`}>{c ? fullName(c) : t("Müşteri yok")}</div>
+                    {c?.phone && hh >= 50 && <div className="text-[12px] num leading-tight truncate opacity-85">{c.phone}</div>}
+                    {hh >= 64 && <div className={`text-[12px] leading-tight opacity-85 break-words ${hh >= 130 ? "line-clamp-5" : hh >= 95 ? "line-clamp-3" : "line-clamp-1"}`}>{svcName(it)}</div>}
                     </>}
                     {canDrag && <span aria-hidden onPointerDown={(e) => beginDrag(e, it, "resize")} className="absolute left-0 right-0 bottom-0 h-1.5 cursor-ns-resize" title={t("Süreyi değiştirmek için sürükleyin")} />}
                   </button>
@@ -461,6 +484,7 @@ export function DayCalendar(props: {
               })}
             </div>
           ))}
+          {!isMobile && timeAxis("right")}
         </div>
       </div>
 
@@ -620,7 +644,7 @@ const STATUS_STYLE: Record<string, { ch: string; bg: string; fg: string }> = {
 };
 /** DIKIDI "New customer": müşterinin ilk randevusu */
 function NewBadge({ t }: { t: (s: string) => string }) {
-  return <span title={t("Yeni müşteri — ilk randevusu")} className="flex-none inline-block rounded px-1 text-[9px] font-black uppercase tracking-wide leading-[14px] align-middle" style={{ background: "var(--warn)", color: "#fff" }}>{t("Yeni")}</span>;
+  return <span title={t("Yeni müşteri — ilk randevusu")} className="flex-none inline-block rounded px-1 text-[9px] font-black uppercase tracking-wide leading-[14px] align-middle" style={{ background: "#3fae4f", color: "#fff" }}>{t("Yeni")}</span>;
 }
 function StatusDot({ status, t }: { status: string; t: (s: string) => string }) {
   const st = STATUS_STYLE[status] ?? STATUS_STYLE.confirmed;

@@ -58,6 +58,7 @@ const d: Record<string, [string, string]> = {
   "İndirim tutar": ["Discount amount", "Сумма скидки"],
   "Satırı kaldır": ["Remove line", "Удалить строку"],
   "Genel toplam": ["Grand total", "Общий итог"],
+  "Seçili personel": ["Selected staff", "Выбранные сотрудники"],
   "Aldığı ürünler": ["Products bought", "Купленные товары"],
   "Henüz ürün almadı.": ["No products bought yet.", "Товары ещё не покупались."],
   "Paketten düşüldü": ["Deducted from package", "Списано с абонемента"],

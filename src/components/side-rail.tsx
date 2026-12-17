@@ -1,9 +1,8 @@
-/** Masaüstü sol menü: her zaman görünür ve sabit (fareyle açılan sürüm, takvimin ilk sütununa
- *  ulaşmayı zorlaştırdığı için kaldırıldı). */
+/** Masaüstü sol menü: DIKIDI gibi koyu lacivert, her zaman görünür ve sabit. */
 export function SideRail({ children }: { children: React.ReactNode }) {
   return (
     <aside
-      className="print:hidden hidden md:flex md:w-52 md:flex-none md:border-r border-line bg-surface md:h-screen md:sticky md:top-0 md:overflow-y-auto md:flex-col md:items-stretch gap-3 px-3 py-4"
+      className="dk-side print:hidden hidden md:flex md:w-[188px] md:flex-none md:h-[calc(100vh-44px)] md:sticky md:top-[44px] md:overflow-y-auto md:flex-col md:items-stretch py-2"
       aria-label="Menü"
     >
       {children}

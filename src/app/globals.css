@@ -41,7 +41,7 @@
   --green: #0a7a1e; --green-soft: #ddefdf; --gold: #a8854a; --gold-soft: #f3ead9;
   --good: #1e8a3a; --warn: #b7790b; --bad: #c0392b; --good-bg: #e1f2e5; --warn-bg: #fbf0d9; --bad-bg: #f9e3e0;
   --shadow: 0 1px 2px rgba(20,38,26,.06), 0 6px 24px rgba(20,38,26,.06);
-  --sage: #d6e4cf; --sage-deep: #c2d6b8; --sage-line: #9fba92;
+  --sage: #bfe8ae; --sage-deep: #a5dc8f; --sage-line: #8cc876; --sage-ink: #23401c;
   color-scheme: light;
   background: var(--surface);
   color: var(--ink);
@@ -108,3 +108,18 @@ label.f, div.f { display: grid; gap: 5px; font-size: 13px; font-weight: 600; col
 .switch[aria-checked="true"]::after { transform: translateX(18px); }
 .switch:disabled { opacity: .5; cursor: not-allowed; }
 :focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+
+/* DIKIDI görünümü: üst şerit ve sol menü koyu lacivert (masaüstü) */
+.dk-top { background: #1b2433; color: #fff; }
+.dk-top .dk-lang { --sunk: rgba(255,255,255,.12); --surface: #ffffff; --ink: #1b2433; --muted: #c8d0dc; }
+.dk-side {
+  --surface: #1f2a3a; --sunk: rgba(255,255,255,.07); --ink: #ffffff; --muted: #c3ccd8; --line: rgba(255,255,255,.14);
+  --green-soft: rgba(255,255,255,.10); --green: #ffffff;
+  background: #1f2a3a; color: #fff;
+}
+.dk-side nav { gap: 0; }
+.dk-side nav a, .dk-side nav button { border-radius: 0; padding-top: 9px; padding-bottom: 9px; font-weight: 500; }
+.dk-side nav [aria-current="page"], .dk-side nav a.bg-green-soft, .dk-side nav button.bg-green-soft { box-shadow: inset 3px 0 0 #4aa3ff; }
+.dk-btn { display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 14px; border-radius: 4px; font-size: 14px; font-weight: 600; color: #fff; white-space: nowrap; }
+.dk-blue { background: #3b8ff5; } .dk-blue:hover { background: #2f7de0; }
+.dk-green { background: #3fae4f; } .dk-green:hover { background: #359a43; }
