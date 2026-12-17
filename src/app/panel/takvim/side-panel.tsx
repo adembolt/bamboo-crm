@@ -23,15 +23,15 @@ export async function MiniCalendar({ date, busyDays }: { date: string; busyDays:
     <section className="panel grid gap-2">
       <div className="flex items-center justify-between">
         <Link className="btn ghost sm" href={`/panel/takvim?d=${prev}`} aria-label={t("Önceki ay")}>‹</Link>
-        <b>{fmtMonthYear(date, lang)}</b>
+        <b className="text-lg">{fmtMonthYear(date, lang)}</b>
         <Link className="btn ghost sm" href={`/panel/takvim?d=${next}`} aria-label={t("Sonraki ay")}>›</Link>
       </div>
-      <div className="grid grid-cols-7 text-center text-[11px] text-muted font-semibold">{WD.map((w, i) => <span key={w} className={i >= 5 ? "text-bad" : ""}>{w}</span>)}</div>
-      <div className="grid grid-cols-7 gap-y-1 text-center text-sm">
+      <div className="grid grid-cols-7 text-center text-xs text-muted font-semibold">{WD.map((w, i) => <span key={w} className={i >= 5 ? "text-bad" : ""}>{w}</span>)}</div>
+      <div className="grid grid-cols-7 gap-y-1.5 text-center text-base">
         {cells.map((c, i) => c ? (
-          <Link key={c} href={`/panel/takvim?d=${c}`} className={`relative mx-auto w-8 h-8 grid place-items-center rounded-full ${c === date ? "bg-green text-white font-bold" : c === today ? "ring-1 ring-green font-bold" : "hover:bg-sunk"} ${i % 7 >= 5 && c !== date ? "text-bad" : ""}`}>
+          <Link key={c} href={`/panel/takvim?d=${c}`} className={`relative mx-auto w-11 h-11 grid place-items-center rounded-full ${c === date ? "bg-green text-white font-bold" : c === today ? "ring-1 ring-green font-bold" : "hover:bg-sunk"} ${i % 7 >= 5 && c !== date ? "text-bad" : ""}`}>
             {Number(c.slice(8))}
-            {busyDays.has(c) && c !== date && <span className="absolute bottom-0.5 w-1 h-1 rounded-full bg-gold" />}
+            {busyDays.has(c) && c !== date && <span className="absolute bottom-1 w-1.5 h-1.5 rounded-full bg-gold" />}
           </Link>
         ) : <span key={`e${i}`} />)}
       </div>

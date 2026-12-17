@@ -12,7 +12,7 @@ export function CalendarShell({ side, children }: { side: React.ReactNode; child
   }, []);
   const toggle = () => setOpen((o) => { try { localStorage.setItem("bamboo-cal-side", o ? "0" : "1"); } catch {} return !o; });
   return (
-    <div className={`grid gap-3 items-start ${open ? "lg:grid-cols-[minmax(0,1fr)_240px]" : "grid-cols-[minmax(0,1fr)]"}`}>
+    <div className={`grid gap-3 items-start ${open ? "lg:grid-cols-[minmax(0,1fr)_436px]" : "grid-cols-[minmax(0,1fr)]"}`}>
       <div className="min-w-0 relative">
         {children}
         <button type="button" onClick={toggle} className="hidden lg:grid absolute -right-2 top-2 z-40 w-5 h-10 place-items-center rounded-l-md border border-line bg-surface text-muted hover:text-ink text-xs shadow-card"
