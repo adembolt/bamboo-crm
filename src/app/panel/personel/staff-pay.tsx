@@ -11,7 +11,7 @@ const empty = (staffId: string): SchemeInput => ({
   staffId, validFrom: todayIso(), servicePercent: 0, productPercent: 0, serviceDeductDiscount: true, productDeductDiscount: true, serviceDeductMaterials: false,
   companyServicePercent: 0, companyProductPercent: 0, companyDeductDiscount: true, companyExcludeOwn: false, companyOnlyOnShift: false,
   bookingServicePercent: 0, bookingProductPercent: 0, bookingExcludeOwn: false, dailyWage: 0, dailyGuarantee: 0, notes: "",
-  model: "percent", monthlySalary: 0, productProfitShare: false, ownClientBonus: 0, monthlyRent: 0, rentDueDay: 15, cardFeePercent: 3, cardVatPercent: 20, cardCostShare: 50,
+  model: "percent", monthlySalary: 0, productProfitShare: false, ownClientBonus: 0, monthlyRent: 0, rentDueDay: 15, cardFeePercent: 3, cardVatPercent: 20, cardCostShare: 50, cardDeductPercent: 20,
 });
 const fromRow = (s: StaffPayScheme): SchemeInput => ({
   id: s.id, staffId: s.staff_id, validFrom: s.valid_from, servicePercent: Number(s.service_percent), productPercent: Number(s.product_percent),
@@ -20,7 +20,7 @@ const fromRow = (s: StaffPayScheme): SchemeInput => ({
   companyExcludeOwn: s.company_exclude_own, companyOnlyOnShift: s.company_only_on_shift, bookingServicePercent: Number(s.booking_service_percent),
   bookingProductPercent: Number(s.booking_product_percent), bookingExcludeOwn: s.booking_exclude_own, dailyWage: Number(s.daily_wage), dailyGuarantee: Number(s.daily_guarantee), notes: s.notes,
   model: s.model ?? "percent", monthlySalary: Number(s.monthly_salary ?? 0), productProfitShare: !!s.product_profit_share, ownClientBonus: Number(s.own_client_bonus ?? 0), monthlyRent: Number(s.monthly_rent ?? 0), rentDueDay: Number(s.rent_due_day ?? 15),
-  cardFeePercent: Number(s.card_fee_percent ?? 3), cardVatPercent: Number(s.card_vat_percent ?? 20), cardCostShare: Number(s.card_cost_share ?? 50),
+  cardFeePercent: Number(s.card_fee_percent ?? 3), cardVatPercent: Number(s.card_vat_percent ?? 20), cardCostShare: Number(s.card_cost_share ?? 50), cardDeductPercent: Number(s.card_deduct_percent ?? 0),
 });
 export const MODEL_LABEL: Record<string, string> = { percent: "Yüzdeli", salary: "Sabit maaş", freelance: "Freelance", tenant: "Kiracı" };
 
@@ -34,6 +34,8 @@ export function schemeSummary(s: StaffPayScheme, t: (k: string, v?: Record<strin
   if (Number(s.monthly_salary)) p.push(t("{n} ₺/ay", { n: Number(s.monthly_salary).toLocaleString("tr-TR") }));
   if (Number(s.product_percent)) p.push(s.product_profit_share ? t("ürün kârının %{n}'i", { n: Number(s.product_percent) }) : t("%{n} ürün", { n: Number(s.product_percent) }));
   if (Number(s.own_client_bonus)) p.push(t("kendi müşterisinde +%{n}", { n: Number(s.own_client_bonus) }));
+  if (s.model !== "tenant" && Number(s.card_deduct_percent)) p.push(t("kartta önce %{n} kesinti", { n: Number(s.card_deduct_percent) }));
+  if (s.model === "tenant") p.push(t("kart kesintisi %{n} (POS+KDV), payı %{s}", { n: Number(s.card_fee_percent) + Number(s.card_vat_percent), s: Number(s.card_cost_share) }));
   if (Number(s.company_service_percent) || Number(s.company_product_percent)) p.push(t("şirket %{n}", { n: Number(s.company_service_percent) }));
   if (Number(s.booking_service_percent) || Number(s.booking_product_percent)) p.push(t("randevu primi %{n}", { n: Number(s.booking_service_percent) }));
   if (Number(s.daily_wage)) p.push(t("{n} ₺/gün", { n: Number(s.daily_wage) }));
@@ -104,6 +106,7 @@ export function StaffPayDialog({ staffId, staffName, schemes, onClose }: { staff
               <legend className="text-sm font-bold px-1">{t("Kendi satışları")}</legend>
               <div className="grid grid-cols-2 gap-2">{f.model !== "tenant" && N("servicePercent", t("Hizmet"))}{N("productPercent", t("Ürün"))}</div>
               {C("productProfitShare", t("Ürün yüzdesi kâr üzerinden (satış − alış maliyeti)"))}
+              {f.model !== "tenant" && N("cardDeductPercent", t("Kartla ödemede önce düşülecek kesinti"))}
               {f.model !== "tenant" && N("ownClientBonus", t("Kendi getirdiği müşteride ek hizmet %'si"))}
               {C("serviceDeductDiscount", t("Hizmette indirim düşülmüş tutardan"))}
               {C("productDeductDiscount", t("Üründe indirim düşülmüş tutardan"))}
