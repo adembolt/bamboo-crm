@@ -46,7 +46,7 @@ export default async function PanelLayout({ children }: LayoutProps<"/panel">) {
           <button className="btn ghost sm w-full" type="submit">{t("Çıkış")}</button>
         </form>
       </>} />
-      <main className="flex-1 min-w-0 px-3 py-3 pb-28 md:pl-7 md:pr-4 md:py-4 md:pb-4"><UpdateBanner />{children}</main>
+      <main className="flex-1 min-w-0 px-3 py-3 pb-28 md:px-4 md:py-4 md:pb-4"><UpdateBanner />{children}</main>
     </div>
     </LangProvider>
   );
