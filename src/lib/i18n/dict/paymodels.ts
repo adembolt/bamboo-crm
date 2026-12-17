@@ -1,0 +1,28 @@
+/* Personel çalışma modelleri ve kiracı (Aralık 2026) */
+const d: Record<string, [string, string]> = {
+  "Yüzdeli": ["Commission", "Процент"],
+  "Sabit maaş": ["Fixed salary", "Оклад"],
+  "Freelance": ["Freelance", "Фриланс"],
+  "Kiracı": ["Tenant", "Арендатор"],
+  "Çalışma modeli": ["Work model", "Модель работы"],
+  "hizmet cirosu %100 kendisinin": ["keeps 100% of service revenue", "100% выручки за услуги — его"],
+  "kira {n} ₺ (her ayın {d}'i)": ["rent {n} ₺ (due on day {d})", "аренда {n} ₺ (до {d} числа)"],
+  "{n} ₺/ay": ["{n} ₺/month", "{n} ₺/мес"],
+  "ürün kârının %{n}'i": ["{n}% of product profit", "{n}% прибыли с товаров"],
+  "kendi müşterisinde +%{n}": ["+{n}% on own clients", "+{n}% за своих клиентов"],
+  "Kiracı: kendi müşterilerinden aldığı hizmet ücretinin tamamı kendisinindir, salon gelirine girmez. Salona aylık kira öder; kira her ay otomatik alacak olarak yazılır.": ["Tenant: keeps all service fees from own clients; not counted as salon revenue. Pays monthly rent, recorded automatically each month.", "Арендатор: вся оплата за услуги — его, не входит в доход салона. Платит ежемесячную аренду, она начисляется автоматически."],
+  "Sabit maaş: aylık maaş takvim gününe bölünerek hak edişe eklenir; isterseniz hizmet/ürün yüzdesi de eklenir.": ["Fixed salary: monthly salary is spread over calendar days; service/product % can be added.", "Оклад распределяется по календарным дням; можно добавить % с услуг и товаров."],
+  "Freelance: yalnız yaptığı hizmet ve sattığı üründen yüzde alır.": ["Freelance: earns a % of own services and product sales only.", "Фриланс: только % со своих услуг и продаж товаров."],
+  "Yüzdeli: hizmet ve ürün satışından yüzde alır (günlük prim ya da ay sonu maaş olarak ödenir).": ["Commission: % of service and product sales (paid daily or as month-end salary).", "Процент с услуг и товаров (ежедневно или в конце месяца)."],
+  "Kira": ["Rent", "Аренда"],
+  "Aylık oda kirası": ["Monthly room rent", "Аренда кабинета в месяц"],
+  "Ödeme günü (ayın kaçı)": ["Due day of month", "День оплаты"],
+  "Aylık maaş": ["Monthly salary", "Оклад в месяц"],
+  "Ürün yüzdesi kâr üzerinden (satış − alış maliyeti)": ["Product % on profit (sale − purchase cost)", "% с товаров от прибыли (продажа − закупка)"],
+  "Kendi getirdiği müşteride ek hizmet %'si": ["Extra service % on own clients", "Доп. % за своих клиентов"],
+  "Kendi müşteri primi": ["Own-client bonus", "Бонус за своих клиентов"],
+  "Kiracı cirosu": ["Tenant revenue", "Выручка арендатора"],
+  "Kiracının kendi müşterilerinden aldığı hizmet ücreti. Tamamı kiracınındır; salon gelirine ve yukarıdaki \"Ödenecek\" tutarına dahil değildir.": ["Service fees the tenant took from own clients. All of it is the tenant's; not in salon revenue or \"To pay\" above.", "Оплата за услуги клиентов арендатора. Всё принадлежит арендатору; не входит в доход салона и «К выплате»."],
+  "Getiren personel": ["Brought in by", "Привёл сотрудник"],
+};
+export default d;

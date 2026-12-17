@@ -5,7 +5,7 @@ import { updateCustomer } from "../actions";
 import type { Customer } from "@/lib/database.types";
 import { useT } from "@/lib/i18n/client";
 
-export function CustomerEditForm({ customer: c, canWrite }: { customer: Customer; canWrite: boolean }) {
+export function CustomerEditForm({ customer: c, canWrite, staff = [] }: { customer: Customer; canWrite: boolean; staff?: { id: string; full_name: string }[] }) {
   const t = useT();
   const [state, action, pending] = useActionState(updateCustomer.bind(null, c.id), { error: "" });
   return (
@@ -20,6 +20,7 @@ export function CustomerEditForm({ customer: c, canWrite }: { customer: Customer
         <label className="f">{t("Doğum günü")}<span className="inp"><input name="birth_date" type="date" defaultValue={c.birth_date ?? ""} /></span></label>
         <label className="f">{t("Uyruk")}<span className="inp"><input name="nationality" defaultValue={c.nationality} /></span></label>
         <label className="f">{t("Kaynak")}<span className="inp"><input name="source" defaultValue={c.source} placeholder={t("instagram, google, otel…")} /></span></label>
+        <label className="f">{t("Getiren personel")}<span className="inp"><select name="owner_staff_id" defaultValue={c.owner_staff_id ?? ""}><option value="">—</option>{staff.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select></span></label>
         <label className="f">{t("İndirim %")}<span className="inp"><input name="discount_percent" inputMode="decimal" defaultValue={String(c.discount_percent)} /></span></label>
         <label className="f col-span-2">{t("Etiketler (virgülle)")}<span className="inp"><input name="tags" defaultValue={c.tags.join(", ")} placeholder={t("VIP, turist, otel misafiri")} /></span></label>
         <label className="f col-span-2">{t("Not")}<span className="inp"><textarea name="notes" rows={2} defaultValue={c.notes} /></span></label>

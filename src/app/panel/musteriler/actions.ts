@@ -48,6 +48,7 @@ export async function updateCustomer(id: string, _prev: { error: string; saved?:
       gender: String(formData.get("gender") ?? "") as "" | "f" | "m" | "x",
       nationality: String(formData.get("nationality") ?? ""),
       source: String(formData.get("source") ?? ""),
+      ...(formData.has("owner_staff_id") ? { owner_staff_id: String(formData.get("owner_staff_id") ?? "") || null } : {}),
       birth_date: birth || null,
       tags,
       notes: String(formData.get("notes") ?? ""),
