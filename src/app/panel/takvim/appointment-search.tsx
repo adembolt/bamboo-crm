@@ -39,7 +39,7 @@ export function AppointmentSearch() {
   const today = todayIso();
 
   return (
-    <div ref={box} className="relative w-full sm:w-64">
+    <div ref={box} className="relative w-full sm:w-52">
       <span className="inp">
         <input type="search" value={q} placeholder={t("Randevu ara: isim veya telefon")} aria-label={t("Randevu ara")}
           onFocus={() => setOpen(true)} onChange={(e) => { setQ(e.target.value); setOpen(true); }}
