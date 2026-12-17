@@ -96,7 +96,7 @@ export type StaffPayScheme = {
   booking_service_percent: number; booking_product_percent: number; booking_exclude_own: boolean;
   daily_wage: number; daily_guarantee: number; notes: string; dikidi_id: string | null; created_at: string;
   model: PayModel; monthly_salary: number; product_profit_share: boolean; own_client_bonus: number; monthly_rent: number; rent_due_day: number;
-  card_fee_percent: number; card_vat_percent: number; card_cost_share: number;
+  card_fee_percent: number; card_vat_percent: number; card_cost_share: number; card_deduct_percent: number;
 };
 /** Çalışma modeli: yüzdeli, sabit maaş (+%), freelance, kiracı (kendi hesabına; ciro kendisinin, salona kira öder) */
 export type PayModel = "percent" | "salary" | "freelance" | "tenant";
