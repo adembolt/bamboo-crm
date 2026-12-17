@@ -13,6 +13,9 @@ alter table public.staff_pay_schemes add column if not exists card_fee_percent n
 alter table public.staff_pay_schemes add column if not exists card_vat_percent numeric(5,2) not null default 20;   -- KDV % (ödenen tutar üzerinden)
 alter table public.staff_pay_schemes add column if not exists card_cost_share numeric(5,2) not null default 50;   -- kesintinin kiracıya düşen %'si
 
+-- Personel (kiracı dışı): kartla ödenen satışta yüzde, tutardan bu % düşüldükten sonra hesaplanır (ör. %20)
+alter table public.staff_pay_schemes add column if not exists card_deduct_percent numeric(5,2) not null default 0;
+
 -- Personelin işten ayrılış tarihi
 alter table public.staff add column if not exists left_at date;
 

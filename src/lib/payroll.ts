@@ -106,8 +106,10 @@ export async function computePayroll(supabase: SupabaseClient<Database>, from: s
           const base = isProd
             ? (sc.product_profit_share ? Math.max(0, net - i.unit_cost * i.qty) : (sc.product_deduct_discount ? net : gross))
             : Math.max(0, (sc.service_deduct_discount ? net : gross) - (sc.service_deduct_materials ? i.material_cost : 0));
-          dayOwn += base * Number(isProd ? sc.product_percent : sc.service_percent) / 100;
-          if (!isProd && Number(sc.own_client_bonus) && i.owner === s.id) dayBonus += net * Number(sc.own_client_bonus) / 100;
+          // kartla ödenen kısımdan önce kesinti (ör. %20) düşülür, yüzde kalan üzerinden
+          const cardCut = 1 - i.cardRatio * Number(sc.card_deduct_percent ?? 0) / 100;
+          dayOwn += base * cardCut * Number(isProd ? sc.product_percent : sc.service_percent) / 100;
+          if (!isProd && Number(sc.own_client_bonus) && i.owner === s.id) dayBonus += net * cardCut * Number(sc.own_client_bonus) / 100;
         }
         if (itemTenant) continue;
         const cp = Number(isProd ? sc.company_product_percent : sc.company_service_percent);
