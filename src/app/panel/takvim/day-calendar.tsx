@@ -283,10 +283,10 @@ export function DayCalendar(props: {
 
   /** Saat ekseni. Masaüstü: DIKIDI gibi tam saatler büyük ve koyu, yarım saatler küçük; solda ve sağda. */
   const timeAxis = (side: "left" | "right") => (
-    <div className={`relative bg-surface sticky z-10 ${side === "left" ? "left-0 border-r" : "right-0 border-l"} border-line`} style={{ height: totalMin * ppm, backgroundImage: isMobile ? `repeating-linear-gradient(to bottom, transparent 0, transparent ${60 * ppm - 1}px, var(--line) ${60 * ppm - 1}px, var(--line) ${60 * ppm}px)` : undefined }}>
+    <div className={`relative bg-surface sticky z-10 ${side === "left" ? "left-0 border-r" : "right-0 border-l"} border-line`} style={{ height: totalMin * ppm, backgroundImage: isMobile ? `repeating-linear-gradient(to bottom, transparent 0, transparent ${30 * ppm - 1}px, color-mix(in srgb, var(--line) 55%, transparent) ${30 * ppm - 1}px, color-mix(in srgb, var(--line) 55%, transparent) ${30 * ppm}px), repeating-linear-gradient(to bottom, transparent 0, transparent ${60 * ppm - 1}px, var(--line) ${60 * ppm - 1}px, var(--line) ${60 * ppm}px)` : undefined }}>
       {side === "left" && now && columns.some((c) => c.date === now.date) && now.min >= openMin && now.min <= closeMin && <div className="absolute right-0 px-1 text-[10px] font-bold text-white rounded-l -translate-y-1/2 z-10" style={{ top: (now.min - openMin) * ppm, background: "var(--bad)" }}>{hhmm(now.min)}</div>}
-      {Array.from({ length: Math.floor(totalMin / 30) + 1 }, (_, i) => openMin + i * 30).filter((m) => m % 30 === 0 && (!isMobile || m % 60 === 0)).map((m) => isMobile ? (
-        <div key={m} className="absolute left-0 right-0 text-center text-[13px] text-muted num" style={{ top: (m - openMin) * ppm + 4 }}>{hhmm(m)}</div>
+      {Array.from({ length: Math.floor(totalMin / 30) + 1 }, (_, i) => openMin + i * 30).filter((m) => m % 30 === 0).map((m) => isMobile ? (
+        <div key={m} className={`absolute left-0 right-0 text-center num ${m % 60 === 0 ? "text-[13px] text-muted" : "text-[11px] text-muted/70"}`} style={{ top: (m - openMin) * ppm + 4 }}>{hhmm(m)}</div>
       ) : (
         <div key={m} className={`absolute left-0 right-0 text-center num -translate-y-1/2 ${m % 60 === 0 ? "text-[15px] font-semibold text-ink/80" : "text-[11px] text-muted/70"}`} style={{ top: (m - openMin) * ppm }}>
           {hhmm(m)}
@@ -381,7 +381,7 @@ export function DayCalendar(props: {
               data-staff={col.staffId ?? ""}
               data-date={col.date}
               className={`relative border-l border-line ${drag?.active && drag.mode === "move" && drag.curStaff === col.staffId && drag.curDate === col.date ? "bg-green-soft/40" : ""}`}
-              style={{ height: totalMin * ppm, backgroundImage: isMobile ? `repeating-linear-gradient(to bottom, transparent 0, transparent ${60 * ppm - 1}px, var(--line) ${60 * ppm - 1}px, var(--line) ${60 * ppm}px)` : `repeating-linear-gradient(to bottom, transparent 0, transparent ${30 * ppm - 1}px, color-mix(in srgb, var(--line) 60%, transparent) ${30 * ppm - 1}px, color-mix(in srgb, var(--line) 60%, transparent) ${30 * ppm}px), repeating-linear-gradient(to bottom, transparent 0, transparent ${60 * ppm - 1}px, var(--line) ${60 * ppm - 1}px, var(--line) ${60 * ppm}px)` }}
+              style={{ height: totalMin * ppm, backgroundImage: isMobile ? `repeating-linear-gradient(to bottom, transparent 0, transparent ${30 * ppm - 1}px, color-mix(in srgb, var(--line) 55%, transparent) ${30 * ppm - 1}px, color-mix(in srgb, var(--line) 55%, transparent) ${30 * ppm}px), repeating-linear-gradient(to bottom, transparent 0, transparent ${60 * ppm - 1}px, var(--line) ${60 * ppm - 1}px, var(--line) ${60 * ppm}px)` : `repeating-linear-gradient(to bottom, transparent 0, transparent ${30 * ppm - 1}px, color-mix(in srgb, var(--line) 60%, transparent) ${30 * ppm - 1}px, color-mix(in srgb, var(--line) 60%, transparent) ${30 * ppm}px), repeating-linear-gradient(to bottom, transparent 0, transparent ${60 * ppm - 1}px, var(--line) ${60 * ppm - 1}px, var(--line) ${60 * ppm}px)` }}
               onClick={(e) => {
                 if ((e.target as HTMLElement).closest("[data-item]")) return;
                 const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
