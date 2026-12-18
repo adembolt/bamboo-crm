@@ -34,7 +34,7 @@ export default async function PanelLayout({ children }: LayoutProps<"/panel">) {
         </form>
       </div>
     </header>
-    <div className="flex-1 flex flex-col md:flex-row min-h-0">
+    <div className="panel-scroll flex-1 flex flex-col md:flex-row min-h-0">
       <SideRail>
         <Nav />
       </SideRail>

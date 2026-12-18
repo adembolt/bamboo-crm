@@ -123,3 +123,10 @@ label.f, div.f { display: grid; gap: 5px; font-size: 13px; font-weight: 600; col
 .dk-btn { display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 14px; border-radius: 4px; font-size: 14px; font-weight: 600; color: #fff; white-space: nowrap; }
 .dk-blue { background: #3b8ff5; } .dk-blue:hover { background: #2f7de0; }
 .dk-green { background: #3fae4f; } .dk-green:hover { background: #359a43; }
+
+/* Telefon: sayfa belgenin kendisi kaymaz, yalnız içerik alanı kayar. Böylece Safari'nin alt çubuğu
+   küçülüp büyümez, sayfa esnemez (bounce) ve alttaki menü çubuğu yerinden hiç oynamaz. */
+@media (max-width: 767px) {
+  html:has(.panel-scroll), html:has(.panel-scroll) body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  .panel-scroll { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+}
