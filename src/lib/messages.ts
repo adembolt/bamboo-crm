@@ -1,14 +1,20 @@
 /* Mesaj şablonları: değişken doldurma, dil seçimi, WhatsApp tıkla-gönder bağlantısı. */
 import { fmtDate, fmtTime } from "@/lib/format";
 
-export type MsgKind = "reminder" | "thanks" | "birthday" | "winback";
+export type MsgKind = "reminder" | "thanks" | "birthday" | "winback" | "online_confirmed";
 export type MsgLocale = "tr" | "en" | "ru";
+/** Günlük listeler (Sohbetler sayfası) */
 export const KINDS: { key: MsgKind; label: string; hint: string }[] = [
   { key: "reminder", label: "Hatırlatma", hint: "Seçilen günün randevuları (varsayılan: yarın)" },
   { key: "thanks", label: "Teşekkür / yorum", hint: "Seçilen gün tamamlanan ziyaretler" },
   { key: "birthday", label: "Doğum günü", hint: "Önümüzdeki 7 gün içinde doğum günü olanlar" },
   { key: "winback", label: "Geri kazanım", hint: "Son ziyareti 60 günden eski, pazarlama izni olan müşteriler" },
 ];
+/** Bir olayla kendiliğinden giden mesajlar (WhatsApp köprüsü üzerinden) */
+export const EVENT_KINDS: { key: MsgKind; label: string; hint: string }[] = [
+  { key: "online_confirmed", label: "Online randevu onayı", hint: "Online talep onaylanınca müşteriye hemen gider" },
+];
+export const ALL_KINDS = [...KINDS, ...EVENT_KINDS];
 export const VARS = ["{ad}", "{tarih}", "{saat}", "{hizmetler}", "{personel}", "{toplam}", "{salon}", "{yorum_link}", "{son_ziyaret}"];
 
 export function pickLocale(c: { locale?: string | null; phone?: string | null; nationality?: string | null; first_name?: string | null; last_name?: string | null }): MsgLocale {

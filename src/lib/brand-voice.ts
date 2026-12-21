@@ -38,6 +38,41 @@ export function styleIssues(text: string, locale: MsgLocale = "tr"): string[] {
 
 /** Varsayılan şablonlar — Ayarlar'da "Bamboo üslubunu yükle" ile geri getirilir */
 export const DEFAULT_TEMPLATES: Record<MsgKind, Record<MsgLocale, string>> = {
+  online_confirmed: {
+    tr: `Merhaba {ad} 🌸
+
+Online randevu talebiniz onaylandı ✨
+
+• {tarih}, saat {saat}
+• {hizmetler}
+• Uzmanınız: {personel}
+
+Sizi bekliyoruz 💚 Bir değişiklik gerekirse bu mesaja yazmanız yeterli.
+
+Bamboo Beauty Lifes 🌿`,
+    en: `Hello {ad} 🌸
+
+Your online booking has been confirmed ✨
+
+• {tarih} at {saat}
+• {hizmetler}
+• Your specialist: {personel}
+
+We look forward to welcoming you 💚 If anything changes, simply reply to this message.
+
+Bamboo Beauty Lifes 🌿`,
+    ru: `Здравствуйте, {ad} 🌸
+
+Ваша онлайн-запись подтверждена ✨
+
+• {tarih}, в {saat}
+• {hizmetler}
+• Ваш специалист: {personel}
+
+Ждём вас 💚 Если планы изменятся, просто ответьте на это сообщение.
+
+Bamboo Beauty Lifes 🌿`,
+  },
   reminder: {
     tr: `Merhaba {ad} 🌸
 

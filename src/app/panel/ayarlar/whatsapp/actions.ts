@@ -75,3 +75,11 @@ export async function sendWaCommand(command: "logout" | "restart"): Promise<Res>
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
 }
+
+/** Otomatik gönderim anahtarı (köprü yalnız açıkken kuyruktan mesaj gönderir) */
+export async function setSendEnabled(fd: FormData) {
+  const { supabase } = await requireManager();
+  await supabase.from("wa_bridge").update({ send_enabled: fd.get("on") === "1" }).eq("id", 1);
+  const { revalidatePath } = await import("next/cache");
+  revalidatePath("/panel/ayarlar/whatsapp");
+}

@@ -19,6 +19,37 @@ function sameHash(a: string, b: string) {
   return x.length === 32 && y.length === 32 && timingSafeEqual(x, y);
 }
 
+const MAX_AGE_MS = 12 * 3600_000;   // 12 saatten eski kuyruk mesajı gönderilmez (eski birikmiş mesaj patlaması olmasın)
+type Db = ReturnType<typeof createAdminClient>;
+
+/** Gönderim açıksa en fazla 5 bekleyen mesajı "sending" yapıp köprüye verir */
+async function claimOutbox(db: Db) {
+  const { data: br } = await db.from("wa_bridge").select("send_enabled").eq("id", 1).maybeSingle();
+  if (!br?.send_enabled) return json({ enabled: false, messages: [] });
+  const cutoff = new Date(Date.now() - MAX_AGE_MS).toISOString();
+  await db.from("wa_outbox").update({ status: "cancelled", error: "süresi geçti (12 saat)" }).eq("status", "queued").lt("created_at", cutoff);
+  // Yarıda kalmış (köprü çöktü) gönderimler tekrar denenmez: çift mesaj riskine karşı "failed"
+  await db.from("wa_outbox").update({ status: "failed", error: "gönderim yarıda kaldı" }).eq("status", "sending").lt("created_at", new Date(Date.now() - 15 * 60_000).toISOString());
+  const { data: q } = await db.from("wa_outbox").select("id, to_phone, body").eq("status", "queued").order("created_at").limit(5);
+  const out: { id: string; to: string; body: string }[] = [];
+  for (const m of q ?? []) {
+    const { data: got } = await db.from("wa_outbox").update({ status: "sending" }).eq("id", m.id).eq("status", "queued").select("id");
+    if (got?.length) out.push({ id: m.id, to: m.to_phone, body: m.body });
+  }
+  return json({ enabled: true, messages: out });
+}
+
+async function outboxResult(db: Db, b: Record<string, unknown>) {
+  const id = str(b.id, 64);
+  if (!id || !/^[0-9a-f-]{36}$/.test(id)) return json({ error: "bad_request" }, 400);
+  const ok = b.ok === true;
+  const { data: m } = await db.from("wa_outbox").update(ok
+    ? { status: "sent", sent_at: new Date().toISOString(), error: null }
+    : { status: "failed", error: str(b.error, 300) ?? "hata" }).eq("id", id).eq("status", "sending").select("customer_id, visit_id, kind, body").maybeSingle();
+  if (ok && m) await db.from("message_log").insert({ customer_id: m.customer_id, visit_id: m.visit_id, kind: m.kind ?? "wa", body: String(m.body).slice(0, 2000) });
+  return json({ ok: true });
+}
+
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 export async function POST(req: NextRequest) {
@@ -41,6 +72,8 @@ export async function POST(req: NextRequest) {
   const r = row as Pick<WaBridge, "token_hash" | "command"> | null;
   if (!r?.token_hash || !sameHash(sha256(token), r.token_hash)) return json({ error: "unauthorized" }, 401);
 
+  if (b.action === "outbox_claim") return claimOutbox(db);
+  if (b.action === "outbox_result") return outboxResult(db, b);
   if (b.action !== "heartbeat") return json({ error: "unknown_action" }, 400);
 
   // 3) Durum kaydı (bilinmeyen alanlar yok sayılır)
