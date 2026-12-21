@@ -1,7 +1,7 @@
 /* Mesaj şablonları: değişken doldurma, dil seçimi, WhatsApp tıkla-gönder bağlantısı. */
 import { fmtDate, fmtTime } from "@/lib/format";
 
-export type MsgKind = "reminder" | "thanks" | "birthday" | "winback" | "online_confirmed";
+export type MsgKind = "reminder" | "thanks" | "birthday" | "winback" | "online_confirmed" | "created" | "cancelled" | "rebook";
 export type MsgLocale = "tr" | "en" | "ru";
 /** Günlük listeler (Sohbetler sayfası) */
 export const KINDS: { key: MsgKind; label: string; hint: string }[] = [
@@ -12,10 +12,13 @@ export const KINDS: { key: MsgKind; label: string; hint: string }[] = [
 ];
 /** Bir olayla kendiliğinden giden mesajlar (WhatsApp köprüsü üzerinden) */
 export const EVENT_KINDS: { key: MsgKind; label: string; hint: string }[] = [
+  { key: "created", label: "Randevu oluşturuldu", hint: "Salonda randevu oluşturulunca müşteriye gider" },
   { key: "online_confirmed", label: "Online randevu onayı", hint: "Online talep onaylanınca müşteriye hemen gider" },
+  { key: "cancelled", label: "Randevu iptali", hint: "Randevu iptal edilince müşteriye gider" },
+  { key: "rebook", label: "İptal sonrası davet", hint: "İptalden 1 gün sonra yeniden randevu daveti" },
 ];
 export const ALL_KINDS = [...KINDS, ...EVENT_KINDS];
-export const VARS = ["{ad}", "{tarih}", "{saat}", "{hizmetler}", "{personel}", "{toplam}", "{salon}", "{yorum_link}", "{son_ziyaret}"];
+export const VARS = ["{ad}", "{tarih}", "{saat}", "{hizmetler}", "{personel}", "{toplam}", "{salon}", "{yorum_link}", "{son_ziyaret}", "{randevu_link}"];
 
 export function pickLocale(c: { locale?: string | null; phone?: string | null; nationality?: string | null; first_name?: string | null; last_name?: string | null }): MsgLocale {
   const l = (c.locale ?? "").toLowerCase();
@@ -29,7 +32,7 @@ export function pickLocale(c: { locale?: string | null; phone?: string | null; n
   return "en";
 }
 
-export type Fill = { ad: string; tarih?: string; saat?: string; hizmetler?: string; personel?: string; toplam?: string; salon: string; yorum_link?: string; son_ziyaret?: string };
+export type Fill = { randevu_link?: string; ad: string; tarih?: string; saat?: string; hizmetler?: string; personel?: string; toplam?: string; salon: string; yorum_link?: string; son_ziyaret?: string };
 
 /** Değişkenleri doldurur; paragraf düzenini (satır sonlarını) korur.
     Değeri boş kalan değişkenin bulunduğu satır (ör. "• Uzmanınız: {personel}") tamamen çıkarılır. */
