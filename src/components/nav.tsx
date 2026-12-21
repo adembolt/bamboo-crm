@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useT } from "@/lib/i18n/client";
+import { createClient } from "@/lib/supabase/client";
 
 type Child = { href: string; label: string };
 type Item = { key: string; href?: string; label: string; icon: string; children?: Child[] };
@@ -12,6 +13,7 @@ export const NAV: Item[] = [
   { key: "bugun", href: "/panel", label: "Bugün", icon: "◎" },
   { key: "randevular", href: "/panel/takvim", label: "Randevular", icon: "▦" },
   { key: "calisma", href: "/panel/personel/takvim", label: "Çalışma takvimi", icon: "◷" },
+  { key: "online", href: "/panel/online", label: "Online talepler", icon: "⇲" },
   {
     key: "musteriler", label: "Müşteriler", icon: "☺",
     children: [
@@ -33,7 +35,6 @@ export const NAV: Item[] = [
     children: [
       { href: "/panel/tanitim/referans", label: "Referans programı" },
       { href: "/panel/tanitim/kampanyalar", label: "Kampanyalar" },
-      { href: "/panel/online", label: "Online randevu talepleri" },
     ],
   },
   { key: "sohbet", href: "/panel/mesajlar", label: "Sohbetler", icon: "✉" },
@@ -107,6 +108,19 @@ export function Nav({ vertical = false }: { vertical?: boolean } = {}) {
   const t = useT();
   const best = bestHref(path);
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  // Onay bekleyen online talep sayısı: sayfa değişince ve 30 sn'de bir yenilenir
+  const [pending, setPending] = useState(0);
+  useEffect(() => {
+    const db = createClient();
+    let alive = true;
+    const load = async () => {
+      const { count } = await db.from("booking_requests").select("id", { count: "exact", head: true }).eq("status", "new");
+      if (alive) setPending(count ?? 0);
+    };
+    load();
+    const id = setInterval(load, 30000);
+    return () => { alive = false; clearInterval(id); };
+  }, [path]);
   // Bulunduğunuz sayfanın grubu açık gelir
   useEffect(() => {
     const g = NAV.find((it) => it.children?.some((c) => c.href === best));
@@ -145,7 +159,10 @@ export function Nav({ vertical = false }: { vertical?: boolean } = {}) {
           <Link key={it.key} href={it.href!} aria-current={active ? "page" : undefined}
             className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold whitespace-nowrap ${active ? "bg-green-soft text-green" : "text-muted hover:bg-sunk hover:text-ink"}`}>
             <span aria-hidden className="w-4 text-center">{it.icon}</span>
-            <span className={vertical ? "" : "hidden sm:inline"}>{t(it.label)}</span>
+            <span className={vertical ? "flex-1" : "hidden sm:inline flex-1"}>{t(it.label)}</span>
+            {it.key === "online" && pending > 0 && (
+              <span className="ml-auto min-w-[20px] h-5 px-1.5 rounded-full bg-[#e5484d] text-white text-[11px] font-bold grid place-items-center" title={`${pending} ${t("onay bekliyor")}`}>{pending}</span>
+            )}
           </Link>
         );
       })}
