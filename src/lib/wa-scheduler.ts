@@ -126,6 +126,7 @@ async function run(db: Db) {
 
   if (!out.length) return { queued: 0 };
   // Önceden üretilmiş olanlar tekrar eklenmez (benzersiz dedupe_key)
-  const { data: ins } = await db.from("wa_outbox").upsert(out, { onConflict: "dedupe_key", ignoreDuplicates: true }).select("id");
+  const { data: ins, error } = await db.from("wa_outbox").upsert(out, { onConflict: "dedupe_key", ignoreDuplicates: true }).select("id");
+  if (error) console.error("wa-scheduler kuyruğa ekleyemedi:", error.message);
   return { queued: ins?.length ?? 0 };
 }
