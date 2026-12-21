@@ -38,6 +38,96 @@ export function styleIssues(text: string, locale: MsgLocale = "tr"): string[] {
 
 /** Varsayılan şablonlar — Ayarlar'da "Bamboo üslubunu yükle" ile geri getirilir */
 export const DEFAULT_TEMPLATES: Record<MsgKind, Record<MsgLocale, string>> = {
+  created: {
+    tr: `Merhaba {ad} 🌸
+
+Randevunuz oluşturuldu ✨
+
+• {tarih}, saat {saat}
+• {hizmetler}
+• Uzmanınız: {personel}
+
+Sizi bekliyoruz 💚 Bir değişiklik gerekirse bu mesaja yazmanız yeterli.
+
+Bamboo Beauty Lifes 🌿`,
+    en: `Hello {ad} 🌸
+
+Your appointment has been booked ✨
+
+• {tarih} at {saat}
+• {hizmetler}
+• Your specialist: {personel}
+
+We look forward to welcoming you 💚 If anything changes, simply reply to this message.
+
+Bamboo Beauty Lifes 🌿`,
+    ru: `Здравствуйте, {ad} 🌸
+
+Вы записаны ✨
+
+• {tarih}, в {saat}
+• {hizmetler}
+• Ваш специалист: {personel}
+
+Ждём вас 💚 Если планы изменятся, просто ответьте на это сообщение.
+
+Bamboo Beauty Lifes 🌿`,
+  },
+  cancelled: {
+    tr: `Merhaba {ad} 🌸
+
+{tarih}, saat {saat} randevunuz iptal edildi.
+
+Size uygun yeni bir saat ayarlamak isterseniz bu mesaja yazmanız ya da online randevu sayfamızı kullanmanız yeterli ✨
+{randevu_link}
+
+Sevgilerimizle 💚
+Bamboo Beauty Lifes 🌿`,
+    en: `Hello {ad} 🌸
+
+Your appointment on {tarih} at {saat} has been cancelled.
+
+If you'd like a new time, simply reply to this message or book online ✨
+{randevu_link}
+
+With love 💚
+Bamboo Beauty Lifes 🌿`,
+    ru: `Здравствуйте, {ad} 🌸
+
+Ваша запись на {tarih}, в {saat} отменена.
+
+Если захотите выбрать новое время, просто ответьте на это сообщение или запишитесь онлайн ✨
+{randevu_link}
+
+С любовью 💚
+Bamboo Beauty Lifes 🌿`,
+  },
+  rebook: {
+    tr: `Merhaba {ad} 🌸
+
+Dün iptal olan randevunuz için sizi yeniden ağırlamayı çok isteriz 💚
+
+Size uygun bir gün ve saat seçmek için bu mesaja yazabilir ya da online randevu sayfamızı kullanabilirsiniz ✨
+{randevu_link}
+
+Bamboo Beauty Lifes 🌿`,
+    en: `Hello {ad} 🌸
+
+We'd love to welcome you back after yesterday's cancelled appointment 💚
+
+To choose a day and time that suits you, simply reply to this message or book online ✨
+{randevu_link}
+
+Bamboo Beauty Lifes 🌿`,
+    ru: `Здравствуйте, {ad} 🌸
+
+Будем рады видеть вас снова после вчерашней отменённой записи 💚
+
+Чтобы выбрать удобные день и время, просто ответьте на это сообщение или запишитесь онлайн ✨
+{randevu_link}
+
+Bamboo Beauty Lifes 🌿`,
+  },
   online_confirmed: {
     tr: `Merhaba {ad} 🌸
 

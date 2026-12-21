@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/server";
 import type { WaBridge, WaState } from "@/lib/database.types";
+import { runScheduler } from "@/lib/wa-scheduler";
 
 /* Salondaki Mac'te çalışan WhatsApp köprüsünün (public/wa/bridge.mjs) tek uç noktası.
    Kimlik: "Authorization: Bearer <kurulum kodu>" → sha256(kod) == wa_bridge.token_hash.
@@ -26,6 +27,7 @@ type Db = ReturnType<typeof createAdminClient>;
 async function claimOutbox(db: Db) {
   const { data: br } = await db.from("wa_bridge").select("send_enabled").eq("id", 1).maybeSingle();
   if (!br?.send_enabled) return json({ enabled: false, messages: [] });
+  try { await runScheduler(db); } catch (e) { console.error("wa-scheduler", e); }
   const cutoff = new Date(Date.now() - MAX_AGE_MS).toISOString();
   await db.from("wa_outbox").update({ status: "cancelled", error: "süresi geçti (12 saat)" }).eq("status", "queued").lt("created_at", cutoff);
   // Yarıda kalmış (köprü çöktü) gönderimler tekrar denenmez: çift mesaj riskine karşı "failed"

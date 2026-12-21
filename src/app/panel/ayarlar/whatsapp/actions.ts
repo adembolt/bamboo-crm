@@ -79,7 +79,9 @@ export async function sendWaCommand(command: "logout" | "restart"): Promise<Res>
 /** Otomatik gönderim anahtarı (köprü yalnız açıkken kuyruktan mesaj gönderir) */
 export async function setSendEnabled(fd: FormData) {
   const { supabase } = await requireManager();
-  await supabase.from("wa_bridge").update({ send_enabled: fd.get("on") === "1" }).eq("id", 1);
+  const on = fd.get("on") === "1";
+  const { data: cur } = await supabase.from("wa_bridge").select("auto_since").eq("id", 1).maybeSingle();
+  await supabase.from("wa_bridge").update(on && !cur?.auto_since ? { send_enabled: true, auto_since: new Date().toISOString() } : { send_enabled: on }).eq("id", 1);
   const { revalidatePath } = await import("next/cache");
   revalidatePath("/panel/ayarlar/whatsapp");
 }

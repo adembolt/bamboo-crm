@@ -152,11 +152,11 @@ export type WaState = "offline" | "starting" | "qr" | "connected" | "reconnectin
 export type WaBridge = {
   id: number; token_hash: string | null; token_created_at: string | null; state: WaState; qr: string | null; phone: string | null;
   push_name: string | null; version: string | null; host: string | null; error: string | null; last_seen: string | null;
-  command: "logout" | "restart" | null; send_enabled: boolean; updated_at: string;
+  command: "logout" | "restart" | null; send_enabled: boolean; auto_since: string | null; updated_at: string;
 };
 export type WaOutbox = {
   id: string; to_phone: string; body: string; kind: string | null; visit_id: string | null; customer_id: string | null;
-  status: "queued" | "sending" | "sent" | "failed" | "cancelled"; error: string | null; created_at: string; sent_at: string | null; created_by: string | null;
+  status: "queued" | "sending" | "sent" | "failed" | "cancelled"; error: string | null; created_at: string; sent_at: string | null; created_by: string | null; dedupe_key: string | null; attempts: number;
 };
 
 type Rel = { foreignKeyName: string; columns: string[]; isOneToOne: boolean; referencedRelation: string; referencedColumns: string[] };
@@ -229,7 +229,7 @@ export type Database = {
       message_log: Tbl<MessageLog, "customer_id" | "visit_id" | "channel" | "body" | "sent_at" | "sent_by", [R<"message_log_customer_id_fkey","customer_id","customers">, R<"message_log_visit_id_fkey","visit_id","visits">]>;
       booking_requests: Tbl<BookingRequest, "last_name" | "email" | "locale" | "staff_id" | "notes" | "status" | "visit_id" | "ip_hash", [R<"booking_requests_service_id_fkey","service_id","services">, R<"booking_requests_staff_id_fkey","staff_id","staff">]>;
       wa_bridge: Tbl<WaBridge, Exclude<keyof WaBridge, "id">>;
-      wa_outbox: Tbl<WaOutbox, "kind" | "visit_id" | "customer_id" | "status" | "error" | "sent_at" | "created_by", [R<"wa_outbox_visit_id_fkey","visit_id","visits">, R<"wa_outbox_customer_id_fkey","customer_id","customers">]>;
+      wa_outbox: Tbl<WaOutbox, "kind" | "visit_id" | "customer_id" | "status" | "error" | "sent_at" | "created_by" | "dedupe_key" | "attempts", [R<"wa_outbox_visit_id_fkey","visit_id","visits">, R<"wa_outbox_customer_id_fkey","customer_id","customers">]>;
     };
     Views: {
       customer_list: { Row: { id: string; first_name: string; last_name: string; phone: string; tags: string[]; locale: string; no_show_count: number; is_blocked: boolean; balance: number; loyalty_points: number; birth_date: string | null; created_at: string; consent_marketing: boolean; source: string; last_visit: string | null; next_visit: string | null; visits: number; spent: number; packages: number; bday_in: number | null }; Relationships: [] };
