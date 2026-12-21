@@ -26,6 +26,10 @@ export default async function BookingPage({ searchParams }: PageProps<"/randevu"
     db.from("deals").select("id, title, description, discount_percent, price, old_price, ends_on").eq("is_published", true).eq("is_archived", false).lte("starts_on", today).or(`ends_on.is.null,ends_on.gte.${today}`).order("created_at", { ascending: false }).limit(5),
     db.from("price_rules").select(PRICE_RULE_COLUMNS).eq("is_active", true).eq("online", true),
   ]);
+  // Hangi uzman hangi hizmeti yapıyor: seçilen hizmeti yapmayan uzman listede çıkmasın
+  const { data: ssRows } = await db.from("staff_services").select("staff_id, service_id").in("staff_id", (staff ?? []).map((s) => s.id));
+  const staffForService: Record<string, string[]> = {};
+  for (const r of ssRows ?? []) (staffForService[r.service_id] ??= []).push(r.staff_id);
 
   const usedCatIds = new Set((svcs ?? []).map((s) => s.category_id));
   const categories = (cats ?? []).filter((c) => usedCatIds.has(c.id));
@@ -73,6 +77,7 @@ export default async function BookingPage({ searchParams }: PageProps<"/randevu"
             lang={lang}
             categories={categories}
             services={svcs ?? []}
+            staffForService={staffForService}
             staff={staff ?? []}
             requiresApproval={settings.online_requires_approval}
             maxDaysAhead={settings.online_max_days_ahead}

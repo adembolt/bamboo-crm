@@ -10,7 +10,7 @@ type Svc = { id: string; category_id: string | null; name_tr: string; name_en: s
 type StaffLite = { id: string; full_name: string; title: string; color: string; languages: string[] };
 type Slot = { time: string; staffIds: string[] };
 
-export function BookingWizard(props: { lang: Lang; categories: Cat[]; services: Svc[]; staff: StaffLite[]; requiresApproval: boolean; maxDaysAhead: number; openDays: number[]; whatsapp: string; priceRules?: PriceRule[] }) {
+export function BookingWizard(props: { lang: Lang; categories: Cat[]; services: Svc[]; staff: StaffLite[]; staffForService?: Record<string, string[]>; requiresApproval: boolean; maxDaysAhead: number; openDays: number[]; whatsapp: string; priceRules?: PriceRule[] }) {
   const { lang, categories, services, staff } = props;
   const d = t(lang);
   const [step, setStep] = useState(0);
@@ -109,7 +109,7 @@ export function BookingWizard(props: { lang: Lang; categories: Cat[]; services: 
           <Summary service={service} lang={lang} d={d} />
           <div className="grid sm:grid-cols-2 gap-2">
             <button type="button" onClick={() => { setStaffId(null); setStep(2); }} className="rounded-xl border-2 border-dashed border-line hover:border-green px-3 py-3 text-left"><b>{d.anyStaff}</b><div className="text-xs text-muted">{d.anyStaffHint}</div></button>
-            {staff.map((s) => (
+            {staff.filter((s) => { const m = props.staffForService?.[service.id]; return !m?.length || m.includes(s.id); }).map((s) => (
               <button key={s.id} type="button" onClick={() => { setStaffId(s.id); setStep(2); }} className="rounded-xl border border-line hover:border-green px-3 py-3 text-left flex items-center gap-3">
                 <span className="w-9 h-9 rounded-full grid place-items-center text-white font-bold flex-none" style={{ background: s.color }}>{s.full_name.split(" ").map((p) => p[0]).join("").slice(0, 2)}</span>
                 <span className="min-w-0"><b className="block truncate">{s.full_name}</b><span className="text-xs text-muted">{s.title}{s.languages?.length ? ` · ${s.languages.join("/").toUpperCase()}` : ""}</span></span>
