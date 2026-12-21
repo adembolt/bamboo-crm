@@ -35,7 +35,7 @@ export async function queueOnlineConfirmed(o: { requestId: string; visitId: stri
   if (dup?.length) return dup[0].id as string;
   const { data: ins } = await db
     .from("wa_outbox")
-    .insert({ to_phone: phone, body, kind: "online_confirmed", visit_id: o.visitId, customer_id: o.customerId, created_by: o.createdBy ?? null })
+    .insert({ to_phone: phone, body, kind: "online_confirmed", visit_id: o.visitId, customer_id: o.customerId, created_by: o.createdBy ?? null, meta_start: new Date(r.starts_at).toISOString() })
     .select("id")
     .single();
   return (ins?.id as string) ?? null;

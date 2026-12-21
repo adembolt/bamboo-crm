@@ -52,12 +52,12 @@ async function run(db: Db) {
     .select("id, status, source, created_at, updated_at, import_ref, remind_offsets, review_request, review_token, customer:customers(id, first_name, last_name, phone, locale, nationality, is_blocked), items:visit_items(starts_at, ends_at, status, service_name, service:services(name_en, name_ru), staff:staff!visit_items_staff_id_fkey(full_name))")
     .gte("visit_date", from).lte("visit_date", to);
 
-  const out: { dedupe_key: string; to_phone: string; body: string; kind: string; visit_id: string | null; customer_id: string }[] = [];
-  const add = (key: string, kind: MsgKind, c: Cust, visitId: string | null, f: Omit<Parameters<typeof fill>[1], "salon">) => {
+  const out: { dedupe_key: string; to_phone: string; body: string; kind: string; visit_id: string | null; customer_id: string; meta_start?: string | null }[] = [];
+  const add = (key: string, kind: MsgKind, c: Cust, visitId: string | null, f: Omit<Parameters<typeof fill>[1], "salon">, metaStart: string | null = null) => {
     const phone = normalizePhone(c.phone ?? "");
     if (!/^\+\d{10,15}$/.test(phone) || c.is_blocked) return;
     const loc = pickLocale({ ...c, phone });
-    out.push({ dedupe_key: key, to_phone: phone, body: fill(tpl(kind, loc), { ...f, salon }), kind, visit_id: visitId, customer_id: c.id });
+    out.push({ dedupe_key: key, to_phone: phone, body: fill(tpl(kind, loc), { ...f, salon }), kind, visit_id: visitId, customer_id: c.id, meta_start: metaStart });
   };
   const fieldsFor = (v: Visit, loc: MsgLocale, items: Item[]) => {
     const first = items[0];
@@ -79,6 +79,14 @@ async function run(db: Db) {
     for (const d of done ?? []) doneCount.set(d.customer_id!, (doneCount.get(d.customer_id!) ?? 0) + 1);
   }
 
+  // Her ziyaret için müşteriye en son hangi saatin bildirildiği (saat değişti mesajı için)
+  const notified = new Map<string, string>();
+  const vIds = (vs ?? []).map((v) => v.id);
+  if (vIds.length) {
+    const { data: sent } = await db.from("wa_outbox").select("visit_id, meta_start, created_at").in("visit_id", vIds).in("kind", ["created", "online_confirmed", "rescheduled"]).not("meta_start", "is", null).neq("status", "cancelled").order("created_at");
+    for (const r of sent ?? []) if (r.visit_id && r.meta_start) notified.set(r.visit_id, r.meta_start);
+  }
+
   for (const raw of vs ?? []) {
     const v = raw as unknown as Visit;
     const c = v.customer;
@@ -93,7 +101,11 @@ async function run(db: Db) {
     if (v.status === "confirmed" && active.length) {
       // Randevu oluşturuldu (online gelenler hariç; içe aktarılanlar hariç; 2 dk düzenleme payı)
       if (v.source !== "online" && !v.import_ref && created >= since && t - created >= 2 * MIN && start > t)
-        add(`created:${v.id}`, "created", c, v.id, fieldsFor(v, loc, active));
+        add(`created:${v.id}`, "created", c, v.id, fieldsFor(v, loc, active), new Date(start).toISOString());
+      // Saat değişti: daha önce bildirilen saatten farklıysa (2 dk düzenleme payı)
+      const prev = notified.get(v.id);
+      if (prev && new Date(prev).getTime() !== start && start > t && updated >= since && t - updated >= 2 * MIN)
+        add(`rescheduled:${v.id}:${start}`, "rescheduled", c, v.id, fieldsFor(v, loc, active), new Date(start).toISOString());
       // Hatırlatmalar
       for (const off of v.remind_offsets ?? []) {
         const at = start - off * MIN;

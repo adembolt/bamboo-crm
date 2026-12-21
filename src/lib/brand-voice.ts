@@ -38,6 +38,41 @@ export function styleIssues(text: string, locale: MsgLocale = "tr"): string[] {
 
 /** Varsayılan şablonlar — Ayarlar'da "Bamboo üslubunu yükle" ile geri getirilir */
 export const DEFAULT_TEMPLATES: Record<MsgKind, Record<MsgLocale, string>> = {
+  rescheduled: {
+    tr: `Merhaba {ad} 🌸
+
+Randevunuz yeni bir saate alındı ✨
+
+• {tarih}, saat {saat}
+• {hizmetler}
+• Uzmanınız: {personel}
+
+Sizi bekliyoruz 💚 Bu saat size uymuyorsa bu mesaja yazmanız yeterli.
+
+Bamboo Beauty Lifes 🌿`,
+    en: `Hello {ad} 🌸
+
+Your appointment has been moved to a new time ✨
+
+• {tarih} at {saat}
+• {hizmetler}
+• Your specialist: {personel}
+
+We look forward to welcoming you 💚 If this time doesn't suit you, simply reply to this message.
+
+Bamboo Beauty Lifes 🌿`,
+    ru: `Здравствуйте, {ad} 🌸
+
+Ваша запись перенесена на новое время ✨
+
+• {tarih}, в {saat}
+• {hizmetler}
+• Ваш специалист: {personel}
+
+Ждём вас 💚 Если это время вам не подходит, просто ответьте на это сообщение.
+
+Bamboo Beauty Lifes 🌿`,
+  },
   created: {
     tr: `Merhaba {ad} 🌸
 
