@@ -420,32 +420,10 @@ export async function POST(req: NextRequest) {
 
   /* ================= maaş şemaları ================= */
   if (body.kind === "salary") {
-    const rows = (Array.isArray(data.rows) ? data.rows : []) as { id: string; masterId: string; name: string; vals: Record<string, string> }[];
-    const report = { rows: rows.length, saved: 0, unmatched: [] as string[] };
-    const num = (v?: string) => Number(String(v ?? "").replace(",", ".")) || 0;
-    const on = (v?: string) => v === "1";
-    for (const r of rows) {
-      const sid = staffByMaster.get(String(r.masterId)) ?? findStaff(r.name);
-      if (!sid) { report.unmatched.push(r.name); continue; }
-      const v = r.vals;
-      const d = String(v.date ?? "").match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
-      const own = on(v.use_master_sales), comp = on(v.use_company_sales), book = on(v.use_appointment_author), fixed = on(v.use_fixed), guar = on(v.use_guaranteed);
-      const row = {
-        staff_id: sid, valid_from: d ? `${d[3]}-${d[2]}-${d[1]}` : "2026-01-01",
-        service_percent: own ? num(v.master_service_percent) : 0, product_percent: own ? num(v.master_product_percent) : 0,
-        service_deduct_discount: on(v.master_service_use_discount), product_deduct_discount: on(v.master_product_use_discount), service_deduct_materials: on(v.master_service_use_product_cost),
-        company_service_percent: comp ? num(v.company_service_percent) : 0, company_product_percent: comp ? num(v.company_product_percent) : 0,
-        company_deduct_discount: on(v.company_service_use_discount), company_exclude_own: on(v.company_use_ignore_current_master), company_only_on_shift: on(v.company_use_master_schedule),
-        booking_service_percent: book ? num(v.appointment_author_service_percent) : 0, booking_product_percent: book ? num(v.appointment_author_product_percent) : 0,
-        booking_exclude_own: on(v.appointment_author_ignore_master),
-        daily_wage: fixed && on(v.use_fixed_day) ? num(v.fixed_day_price) : 0, daily_guarantee: guar ? num(v.guaranteed_price) : 0,
-        notes: "DIKIDI", dikidi_id: String(r.id),
-      };
-      const { error } = await db.from("staff_pay_schemes").upsert(row, { onConflict: "dikidi_id" });
-      if (error) return json({ error: error.message }, 500);
-      report.saved++;
-    }
-    return json({ ok: true, report });
+    // Aralık 2026'dan beri maaş şemalarını Bamboo CRM yönetir (çalışma modelleri, kiracı, sabit maaş, kart kesintisi).
+    // DIKIDI'deki şemalar artık okunmaz; aksi halde CRM'deki kurallar her eşitlemede ezilir.
+    const rows = Array.isArray(data.rows) ? data.rows : [];
+    return json({ ok: true, report: { rows: rows.length, saved: 0, unmatched: [] as string[], skipped: "CRM yönetiyor" } });
   }
 
   return json({ error: "unknown_kind" }, 422);
