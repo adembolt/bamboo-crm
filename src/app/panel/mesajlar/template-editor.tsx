@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveTemplates, resetTemplates } from "./actions";
-import { KINDS, fill, type MsgLocale } from "@/lib/messages";
+import { ALL_KINDS as KINDS, fill, type MsgLocale } from "@/lib/messages";
 import { styleIssues, DEFAULT_TEMPLATES } from "@/lib/brand-voice";
 import { useT } from "@/lib/i18n/client";
 

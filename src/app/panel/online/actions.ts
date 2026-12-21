@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { serverFlexPrice } from "@/lib/flex-price-server";
 import { requireOps } from "@/lib/auth";
 import { normalizePhone } from "@/lib/format";
+import { queueOnlineConfirmed } from "@/lib/wa-outbox";
 
 export async function approveRequest(id: string) {
   const { supabase, user } = await requireOps();
@@ -31,6 +32,8 @@ export async function approveRequest(id: string) {
   const { error } = await supabase.from("visit_items").insert({ visit_id: visitId, service_id: r.service.id, service_name: r.service.name_tr, staff_id: r.staff_id, starts_at: r.starts_at, ends_at: ends, price: await serverFlexPrice(supabase, Number(r.service.price), { serviceId: r.service.id, staffId: r.staff_id, date: istDate(r.starts_at), time: istTime(r.starts_at), online: true }), status: "confirmed" });
   if (error) return;
   await supabase.from("booking_requests").update({ status: "approved", visit_id: visitId }).eq("id", id);
+  // Müşteriye "randevunuz onaylandı" WhatsApp mesajı (gönderim açıksa köprü hemen gönderir)
+  try { await queueOnlineConfirmed({ requestId: id, visitId, customerId, createdBy: user.id }); } catch (e) { console.error("onay mesajı kuyruğa alınamadı", e); }
   revalidatePath("/panel/online"); revalidatePath("/panel/takvim"); revalidatePath("/panel");
 }
 

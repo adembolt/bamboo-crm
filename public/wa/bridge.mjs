@@ -3,9 +3,10 @@
 //
 // Ne yapar:   WhatsApp'a "Bağlı cihaz" olarak bağlanır (QR ile) ve bağlı KALIR.
 //             Durumunu her 10 sn'de (QR beklerken 2 sn'de) CRM'e bildirir.
-// Ne YAPMAZ:  Bu sürüm HİÇBİR mesaj göndermez, gelen mesajları okumaz/işaretlemez/işlemez.
-//             sendMessage hiçbir yerde çağrılmaz. Gönderim ileride, veritabanındaki
-//             wa_bridge.send_enabled bayrağı ve wa_outbox kuyruğu ile ayrıca eklenecek.
+// Gönderim:   YALNIZ CRM'deki wa_outbox kuyruğundaki mesajları gönderir ve yalnız panelde
+//             wa_bridge.send_enabled açıkken (CRM kapalıysa kuyruk boş döner). 10 sn'de bir sorar,
+//             mesajlar arasında 3 sn bekler. Kendi kendine mesaj yazmaz.
+// Ne YAPMAZ:  Gelen mesajları okumaz/işaretlemez/işlemez.
 //
 // Ayarlar: ~/BambooWhatsApp/config.json  { "url": "https://…", "token": "…" }
 // Oturum:  ~/BambooWhatsApp/auth  (yeniden başlatmada tekrar QR gerekmez)
@@ -16,7 +17,7 @@ import os from "node:os";
 import path from "node:path";
 import makeWASocket, { useMultiFileAuthState as loadMultiFileAuthState, DisconnectReason, Browsers, fetchLatestBaileysVersion } from "baileys";
 
-const BRIDGE_VERSION = "1.0.1";
+const BRIDGE_VERSION = "1.1.0";
 const HOME = process.env.BAMBOO_WA_HOME || path.join(os.homedir(), "BambooWhatsApp");
 const AUTH_DIR = path.join(HOME, "auth");
 const LOG_FILE = path.join(HOME, "bridge.log");
@@ -255,8 +256,7 @@ async function start() {
     // BİLİNÇLİ OLARAK: messages.upsert / messages.update / chats.* dinlenmez. Gelen mesajlar
     // okunmaz, "okundu" yapılmaz, işlenmez.
     //
-    // TODO (ileride, send_enabled = true olunca): burada CRM'den wa_outbox kuyruğu çekilip
-    // sırayla gönderilecek. Bu sürümde KESİNLİKLE gönderim kodu yoktur.
+    // Gönderim: aşağıdaki pumpOutbox() yalnız CRM kuyruğundan, send_enabled açıkken gönderir.
   } catch (e) {
     log("error", "başlatma hatası:", e?.stack || e);
     setState("reconnecting", { error: String(e?.message || e) });
@@ -300,6 +300,49 @@ function onClose(err, registered) {
   scheduleReconnect(backoffMs);
   backoffMs = Math.min(backoffMs * 2, 60_000);
 }
+
+// ---------- gönderim kuyruğu (wa_outbox) ----------
+let pumping = false;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function api(body) {
+  const res = await fetch(ENDPOINT, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.token}` },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+async function pumpOutbox() {
+  if (pumping || state !== "connected" || !sock) return;
+  pumping = true;
+  try {
+    const { messages = [] } = await api({ action: "outbox_claim" });
+    for (const m of messages) {
+      let ok = false, error = null;
+      try {
+        const digits = String(m.to).replace(/\D/g, "");
+        if (digits.length < 10) throw new Error("geçersiz numara");
+        const [hit] = (await sock.onWhatsApp(digits)) ?? [];
+        if (!hit?.exists) throw new Error("bu numarada WhatsApp yok");
+        await sock.sendMessage(hit.jid, { text: String(m.body) });
+        ok = true;
+        log("info", `gönderildi → +${digits.slice(0, 4)}…${digits.slice(-2)} (${m.id.slice(0, 8)})`);
+      } catch (e) {
+        error = String(e?.message || e).slice(0, 300);
+        log("warn", `gönderilemedi (${m.id.slice(0, 8)}): ${error}`);
+      }
+      try { await api({ action: "outbox_result", id: m.id, ok, error }); } catch (e) { log("warn", "sonuç bildirilemedi:", e?.message || e); }
+      await sleep(3_000);
+    }
+  } catch (e) {
+    log("warn", "kuyruk alınamadı:", e?.message || e);
+  } finally {
+    pumping = false;
+  }
+}
+setInterval(() => { if (config) pumpOutbox(); }, 10_000);
 
 function scheduleReconnect(ms) {
   clearTimeout(reconnectTimer);
