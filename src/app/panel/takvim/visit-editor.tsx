@@ -35,7 +35,7 @@ const REMIND_SETS = [
   { v: "1440,180", l: "1 gün + 3 saat önce" },
   { v: "2880,1440", l: "2 gün + 1 gün önce" },
 ];
-const REVIEW = [{ v: "auto", l: "Otomatik (ayarlara göre)" }, { v: "none", l: "Gönderme" }, { v: "2h", l: "2 saat sonra" }, { v: "24h", l: "1 gün sonra" }];
+const REVIEW = [{ v: "auto", l: "Ödemeden 1 saat sonra (ayda bir)" }, { v: "none", l: "Gönderme" }, { v: "2h", l: "2 saat sonra" }, { v: "24h", l: "1 gün sonra" }];
 const DURS = [15, 20, 30, 45, 60, 75, 90, 105, 120, 150, 180, 210, 240];
 const BREAKS = [5, 10, 15, 20, 30, 45, 60];
 const ST: Record<VisitStatus, string> = { pending: "Onay bekliyor", confirmed: "Onaylı", arrived: "Geldi", completed: "Tamamlandı", no_show: "Gelmedi", cancelled: "İptal" };
