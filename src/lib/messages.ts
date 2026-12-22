@@ -1,7 +1,7 @@
 /* Mesaj şablonları: değişken doldurma, dil seçimi, WhatsApp tıkla-gönder bağlantısı. */
 import { fmtDate, fmtTime } from "@/lib/format";
 
-export type MsgKind = "reminder" | "thanks" | "birthday" | "winback" | "online_confirmed" | "created" | "cancelled" | "rebook" | "rescheduled";
+export type MsgKind = "reminder" | "thanks" | "birthday" | "winback" | "online_confirmed" | "created" | "cancelled" | "rebook" | "rescheduled" | "holiday_newyear" | "holiday_valentine" | "holiday_womens" | "holiday_mothers" | "holiday_ramazan" | "holiday_kurban";
 export type MsgLocale = "tr" | "en" | "ru";
 /** Günlük listeler (Sohbetler sayfası) */
 export const KINDS: { key: MsgKind; label: string; hint: string }[] = [
@@ -18,8 +18,17 @@ export const EVENT_KINDS: { key: MsgKind; label: string; hint: string }[] = [
   { key: "cancelled", label: "Randevu iptali", hint: "Randevu iptal edilince müşteriye gider" },
   { key: "rebook", label: "İptal sonrası davet", hint: "İptalden 1 gün sonra yeniden randevu daveti" },
 ];
-export const ALL_KINDS = [...KINDS, ...EVENT_KINDS];
-export const VARS = ["{ad}", "{tarih}", "{saat}", "{hizmetler}", "{personel}", "{toplam}", "{salon}", "{yorum_link}", "{son_ziyaret}", "{randevu_link}"];
+/** Özel gün tebrikleri (tüm müşterilere; dakikada en fazla ~3 mesaj) */
+export const HOLIDAY_KINDS: { key: MsgKind; label: string; hint: string }[] = [
+  { key: "holiday_newyear", label: "Yılbaşı", hint: "31 Aralık, 10:00'dan itibaren" },
+  { key: "holiday_valentine", label: "Sevgililer Günü", hint: "14 Şubat" },
+  { key: "holiday_womens", label: "Kadınlar Günü", hint: "8 Mart, kadın müşterilere" },
+  { key: "holiday_mothers", label: "Anneler Günü", hint: "Mayıs'ın 2. pazarı, kadın müşterilere" },
+  { key: "holiday_ramazan", label: "Ramazan Bayramı", hint: "Bayramın 1. günü, Türk müşterilere" },
+  { key: "holiday_kurban", label: "Kurban Bayramı", hint: "Bayramın 1. günü, Türk müşterilere" },
+];
+export const ALL_KINDS = [...KINDS, ...EVENT_KINDS, ...HOLIDAY_KINDS];
+export const VARS = ["{ad}", "{tarih}", "{saat}", "{hizmetler}", "{personel}", "{toplam}", "{salon}", "{yorum_link}", "{son_ziyaret}", "{randevu_link}", "{yil}"];
 
 export function pickLocale(c: { locale?: string | null; phone?: string | null; nationality?: string | null; first_name?: string | null; last_name?: string | null }): MsgLocale {
   const l = (c.locale ?? "").toLowerCase();
@@ -33,7 +42,7 @@ export function pickLocale(c: { locale?: string | null; phone?: string | null; n
   return "en";
 }
 
-export type Fill = { randevu_link?: string; ad: string; tarih?: string; saat?: string; hizmetler?: string; personel?: string; toplam?: string; salon: string; yorum_link?: string; son_ziyaret?: string };
+export type Fill = { yil?: string; randevu_link?: string; ad: string; tarih?: string; saat?: string; hizmetler?: string; personel?: string; toplam?: string; salon: string; yorum_link?: string; son_ziyaret?: string };
 
 /** Değişkenleri doldurur; paragraf düzenini (satır sonlarını) korur.
     Değeri boş kalan değişkenin bulunduğu satır (ör. "• Uzmanınız: {personel}") tamamen çıkarılır. */

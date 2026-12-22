@@ -38,6 +38,162 @@ export function styleIssues(text: string, locale: MsgLocale = "tr"): string[] {
 
 /** Varsayılan şablonlar — Ayarlar'da "Bamboo üslubunu yükle" ile geri getirilir */
 export const DEFAULT_TEMPLATES: Record<MsgKind, Record<MsgLocale, string>> = {
+  holiday_newyear: {
+    tr: `Merhaba {ad} 🌸
+
+Yeni yılınız kutlu olsun ✨
+
+{yil} yılının size sağlık, huzur ve güzelliklerle dolu geçmesini dileriz. Sizi ağırlamak bizim için her zaman çok kıymetli 💚
+
+Sevgilerimizle,
+Bamboo Beauty Lifes 🌿`,
+    en: `Hello {ad} 🌸
+
+Happy New Year ✨
+
+We wish you a {yil} full of health, calm and beautiful moments. Welcoming you is always a real pleasure for us 💚
+
+Warm regards,
+Bamboo Beauty Lifes 🌿`,
+    ru: `Здравствуйте, {ad} 🌸
+
+С Новым годом ✨
+
+Желаем вам, чтобы {yil} год был наполнен здоровьем, гармонией и красотой. Нам всегда очень приятно вас принимать 💚
+
+С теплом,
+Bamboo Beauty Lifes 🌿`,
+  },
+  holiday_valentine: {
+    tr: `Merhaba {ad} 🌸
+
+Sevgililer Gününüz kutlu olsun 💚
+
+Sevginin ve güzelliğin hep yanınızda olmasını dileriz ✨
+
+Sevgilerimizle,
+Bamboo Beauty Lifes 🌿`,
+    en: `Hello {ad} 🌸
+
+Happy Valentine's Day 💚
+
+Wishing you a day full of love and beautiful moments ✨
+
+Warm regards,
+Bamboo Beauty Lifes 🌿`,
+    ru: `Здравствуйте, {ad} 🌸
+
+С Днём всех влюблённых 💚
+
+Пусть любовь и красота всегда будут рядом с вами ✨
+
+С теплом,
+Bamboo Beauty Lifes 🌿`,
+  },
+  holiday_womens: {
+    tr: `Merhaba {ad} 🌸
+
+8 Mart Dünya Kadınlar Gününüz kutlu olsun 💚
+
+Güçlü, zarif ve ilham veren tüm kadınlara sevgi ve saygılarımızla ✨
+
+Sevgilerimizle,
+Bamboo Beauty Lifes 🌿`,
+    en: `Hello {ad} 🌸
+
+Happy International Women's Day 💚
+
+With love and respect to every strong, graceful and inspiring woman ✨
+
+Warm regards,
+Bamboo Beauty Lifes 🌿`,
+    ru: `Здравствуйте, {ad} 🌸
+
+Поздравляем вас с 8 Марта 💚
+
+Желаем весенней радости, вдохновения и красоты каждый день ✨
+
+С теплом,
+Bamboo Beauty Lifes 🌿`,
+  },
+  holiday_mothers: {
+    tr: `Merhaba {ad} 🌸
+
+Anneler Gününüz kutlu olsun 💚
+
+Sevginiz ve emeğiniz için teşekkür eder, size huzur dolu güzel bir gün dileriz ✨
+
+Sevgilerimizle,
+Bamboo Beauty Lifes 🌿`,
+    en: `Hello {ad} 🌸
+
+Happy Mother's Day 💚
+
+Thank you for all your love and care — we wish you a calm and beautiful day ✨
+
+Warm regards,
+Bamboo Beauty Lifes 🌿`,
+    ru: `Здравствуйте, {ad} 🌸
+
+С Днём матери 💚
+
+Спасибо за вашу любовь и заботу — желаем вам спокойного и прекрасного дня ✨
+
+С теплом,
+Bamboo Beauty Lifes 🌿`,
+  },
+  holiday_ramazan: {
+    tr: `Merhaba {ad} 🌸
+
+Ramazan Bayramınız mübarek olsun ✨
+
+Sevdiklerinizle birlikte sağlık, huzur ve mutluluk dolu bir bayram geçirmenizi dileriz 💚
+
+Sevgilerimizle,
+Bamboo Beauty Lifes 🌿`,
+    en: `Hello {ad} 🌸
+
+Eid Mubarak ✨
+
+We wish you a joyful holiday full of health and peace with your loved ones 💚
+
+Warm regards,
+Bamboo Beauty Lifes 🌿`,
+    ru: `Здравствуйте, {ad} 🌸
+
+Поздравляем вас с праздником Рамазан-байрам ✨
+
+Желаем здоровья, мира и радости вам и вашим близким 💚
+
+С теплом,
+Bamboo Beauty Lifes 🌿`,
+  },
+  holiday_kurban: {
+    tr: `Merhaba {ad} 🌸
+
+Kurban Bayramınız mübarek olsun ✨
+
+Sevdiklerinizle birlikte sağlık, huzur ve mutluluk dolu bir bayram geçirmenizi dileriz 💚
+
+Sevgilerimizle,
+Bamboo Beauty Lifes 🌿`,
+    en: `Hello {ad} 🌸
+
+Eid al-Adha Mubarak ✨
+
+We wish you a joyful holiday full of health and peace with your loved ones 💚
+
+Warm regards,
+Bamboo Beauty Lifes 🌿`,
+    ru: `Здравствуйте, {ad} 🌸
+
+Поздравляем вас с праздником Курбан-байрам ✨
+
+Желаем здоровья, мира и радости вам и вашим близким 💚
+
+С теплом,
+Bamboo Beauty Lifes 🌿`,
+  },
   rescheduled: {
     tr: `Merhaba {ad} 🌸
 

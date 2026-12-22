@@ -42,7 +42,7 @@ export function confidentLocale(c: LangCust, explicit?: string | null): MsgLocal
   return null;
 }
 
-function genderOf(c: LangCust): "f" | "m" | null {
+export function genderOf(c: LangCust): "f" | "m" | null {
   const g = (c.gender ?? "").toLowerCase();
   if (g.startsWith("f") || g.startsWith("k")) return "f";
   if (g.startsWith("m") || g.startsWith("e")) return "m";
