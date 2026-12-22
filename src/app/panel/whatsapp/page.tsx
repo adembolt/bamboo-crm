@@ -51,7 +51,7 @@ export default async function WhatsAppPage({ searchParams }: { searchParams: Pro
         <h1 className="text-xl font-bold">WhatsApp</h1>
         <span className={`pill text-[11px] ${br?.state === "connected" ? "good" : "bad"}`}>{br?.state === "connected" ? t("Bağlı") : t("Bağlı değil")}</span>
         {!br?.send_enabled && <span className="pill warn text-[11px]">{t("Gönderim kapalı")}</span>}
-        <span className="text-xs text-muted">{t("Mesajlar telefonda da aynen görünür. Burada açmak WhatsApp'ta “okundu” göstermez.")}</span>
+        <span className="text-xs text-muted basis-full">{t("Mesajlar telefonda da aynen görünür. Burada açmak WhatsApp'ta “okundu” göstermez.")}</span>
       </header>
       <ChatUI rows={rows} sel={sel} msgs={msgs} peer={peer} />
     </div>
