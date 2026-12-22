@@ -18,6 +18,8 @@ const PUBLIC = process.env.PUBLIC_BASE_URL || "https://www.bamboobeautylifes.com
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 // Kayıttan sonra 1 dk düzenleme payı; zamanlayıcı 20 sn'de bir. Gönderimde her mesaj arası en az 30 sn, toplu tebrik 1,5–2 dk (bridge route)
 const EDIT_GRACE = MIN;
+// Yeni yorum isteği kuralı (ayda bir, ödemeden 1 saat sonra) bu andan sonraki ödemelere uygulanır; öncekilere gönderilmez
+const THANKS_RULE_FROM = Date.parse("2026-12-22T16:50:00Z");
 type Db = ReturnType<typeof createAdminClient>;
 type Cust = { id: string; first_name: string | null; last_name: string | null; phone: string | null; locale: string | null; nationality: string | null; is_blocked: boolean | null; gender?: string | null; birth_date?: string | null };
 type Item = { starts_at: string; ends_at: string | null; status: string; service_name: string; service: { name_en: string | null; name_ru: string | null } | null; staff: { full_name: string } | null };
@@ -103,12 +105,19 @@ async function run(db: Db) {
     };
   };
 
-  // Yeni müşteri mi (yorum isteği yalnız ilk ziyarette)
+  // Yorum isteği: müşteri başına ayda en fazla bir kez (son 30 günde gönderilen/kuyruktaki varsa atlanır)
   const custIds = [...new Set((vs ?? []).map((v) => (v as unknown as Visit).customer?.id).filter(Boolean))] as string[];
-  const doneCount = new Map<string, number>();
+  const thanked = new Set<string>();
   if (custIds.length) {
-    const { data: done } = await db.from("visits").select("customer_id").in("customer_id", custIds).eq("status", "completed");
-    for (const d of done ?? []) doneCount.set(d.customer_id!, (doneCount.get(d.customer_id!) ?? 0) + 1);
+    const { data: th } = await db.from("wa_outbox").select("customer_id").eq("kind", "thanks").in("customer_id", custIds).in("status", ["queued", "sending", "sent"]).gte("created_at", new Date(t - 30 * DAY).toISOString());
+    for (const r of th ?? []) if (r.customer_id) thanked.add(r.customer_id);
+  }
+  // Ödemenin sisteme işlendiği an (yorum isteği bundan 1 saat sonra)
+  const paidAt = new Map<string, number>();
+  const vIdsAll = (vs ?? []).map((v) => v.id);
+  if (vIdsAll.length) {
+    const { data: sl } = await db.from("sales").select("visit_id, created_at").in("visit_id", vIdsAll);
+    for (const r of sl ?? []) if (r.visit_id) paidAt.set(r.visit_id, Math.max(paidAt.get(r.visit_id) ?? 0, new Date(r.created_at).getTime()));
   }
 
   // Her ziyaret için müşteriye en son hangi saatin bildirildiği (saat değişti mesajı için)
@@ -149,13 +158,16 @@ async function run(db: Db) {
       if (t - updated >= DAY && t - updated < 2 * DAY && istHour(now) >= 10 && istHour(now) < 20)
         add(`rebook:${v.id}`, "rebook", c, v.id, fieldsFor(all));
     }
-    if (v.status === "completed" && v.review_request !== "none") {
+    if (v.status === "completed" && v.review_request !== "none" && !thanked.has(c.id)) {
+      // Ödeme alınıp randevu kapatıldıktan 1 saat sonra (gece kapananlar ertesi sabah 09:00'dan sonra)
       const end = Math.max(...all.map((i) => new Date(i.ends_at ?? i.starts_at).getTime()));
+      const base = Math.max(end, paidAt.get(v.id) ?? updated);
       const delay = v.review_request === "24h" ? DAY : v.review_request === "2h" ? 2 * HOUR : HOUR;
-      const firstVisit = (doneCount.get(c.id) ?? 0) <= 1;
-      const at = end + delay;
-      if ((v.review_request !== "auto" || firstVisit) && at >= since && t >= at && t - at < 6 * HOUR && istHour(now) >= 9 && istHour(now) < 21)
+      const at = base + delay;
+      if (base >= THANKS_RULE_FROM && at >= since && t >= at && t - at < 16 * HOUR && istHour(now) >= 9 && istHour(now) < 21) {
         add(`thanks:${v.id}`, "thanks", c, v.id, (l) => ({ ...fieldsFor(all)(l), yorum_link: v.review_token ? `${PUBLIC}/yorum/${v.review_token}` : "" }));
+        thanked.add(c.id);
+      }
     }
   }
 

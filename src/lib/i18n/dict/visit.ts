@@ -13,7 +13,7 @@ const d: Record<string, [string, string]> = {
   "3 saat önce": ["3 hours before", "За 3 часа"],
   "1 gün önce": ["1 day before", "За 1 день"],
   "2 gün önce": ["2 days before", "За 2 дня"],
-  "Otomatik (ayarlara göre)": ["Automatic (per settings)", "Автоматически (по настройкам)"],
+  "Ödemeden 1 saat sonra (ayda bir)": ["1 hour after payment (once a month)", "Через 1 час после оплаты (раз в месяц)"],
   "Gönderme": ["Don't send", "Не отправлять"],
   "2 saat sonra": ["2 hours after", "Через 2 часа"],
   "1 gün sonra": ["1 day after", "Через 1 день"],
