@@ -153,3 +153,9 @@ html[data-yilbasi] .xmas-tree { display: grid; place-items: center; padding-top:
 .xmas-tree-img { filter: brightness(1.08) saturate(1.1) drop-shadow(rgba(255, 214, 120, 0.6) 0 0 16px) drop-shadow(rgba(255, 190, 80, 0.32) 0 0 36px); animation: xt-shimmer 3.2s ease-in-out infinite; }
 @keyframes xt-shimmer { 0%, 100% { filter: brightness(1.06) saturate(1.1) drop-shadow(rgba(255, 214, 120, 0.55) 0 0 14px) drop-shadow(rgba(255, 190, 80, 0.3) 0 0 32px); } 50% { filter: brightness(1.14) saturate(1.15) drop-shadow(rgba(255, 214, 120, 0.75) 0 0 20px) drop-shadow(rgba(255, 190, 80, 0.4) 0 0 44px); } }
 @media (prefers-reduced-motion: reduce) { .xmas-tree-img { animation: none; } }
+/* Yılbaşında logo kartı yatay ve kompakt olur, ağaç kalan boşluğu doldurur (kaydırma gerekmez) */
+html[data-yilbasi] .brand-card { padding-top: 12px; padding-bottom: 8px; gap: 4px; }
+html[data-yilbasi] .brand-card .brand-head { grid-auto-flow: column; gap: 10px; text-align: left; }
+html[data-yilbasi] .brand-card .brand-head > :first-child { width: 56px !important; height: 56px !important; }
+html[data-yilbasi] .brand-card .brand-head > :first-child img { width: 78% !important; height: auto !important; }
+html[data-yilbasi] .brand-card .brand-head .text-xl { font-size: 1rem; }

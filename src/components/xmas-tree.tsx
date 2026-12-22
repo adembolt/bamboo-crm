@@ -23,12 +23,12 @@ export function XmasTree() {
       const top = el.getBoundingClientRect().top + window.scrollY;
       const avail = window.innerHeight - (top - window.scrollY) - 24;
       const maxByWidth = ((el.parentElement?.clientWidth ?? 240) - 24) / (2 * HALF);   // sütuna sığsın
-      setH(Math.max(160, Math.round(Math.min(avail, maxByWidth, 560))));
+      setH(Math.max(150, Math.round(Math.min(avail, maxByWidth, 560))));
     };
     fit();
-    const t = setTimeout(fit, 400);
+    const t = setTimeout(fit, 400), t2 = setTimeout(fit, 1500);
     window.addEventListener("resize", fit);
-    return () => { clearTimeout(t); window.removeEventListener("resize", fit); };
+    return () => { clearTimeout(t); clearTimeout(t2); window.removeEventListener("resize", fit); };
   }, []);
   if (!ok) return null;
   const halfW = Math.round(h * HALF);
