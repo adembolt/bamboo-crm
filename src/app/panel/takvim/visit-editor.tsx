@@ -25,6 +25,16 @@ type Line = { key: string; id?: string; serviceId: string | null; serviceName: s
 
 const COLORS = ["", "#7cc68d", "#efcf6b", "#93dfd8", "#b394e6", "#ec8a7e", "#c8dc5b", "#86a8ea"];
 const REMIND = [{ v: 60, l: "1 saat önce" }, { v: 180, l: "3 saat önce" }, { v: 1440, l: "1 gün önce" }, { v: 2880, l: "2 gün önce" }];
+const REMIND_SETS = [
+  { v: "", l: "Hatırlatma yok" },
+  { v: "1440,60", l: "1 gün + 1 saat önce" },
+  { v: "1440", l: "1 gün önce" },
+  { v: "60", l: "1 saat önce" },
+  { v: "180", l: "3 saat önce" },
+  { v: "2880", l: "2 gün önce" },
+  { v: "1440,180", l: "1 gün + 3 saat önce" },
+  { v: "2880,1440", l: "2 gün + 1 gün önce" },
+];
 const REVIEW = [{ v: "auto", l: "Otomatik (ayarlara göre)" }, { v: "none", l: "Gönderme" }, { v: "2h", l: "2 saat sonra" }, { v: "24h", l: "1 gün sonra" }];
 const DURS = [15, 20, 30, 45, 60, 75, 90, 105, 120, 150, 180, 210, 240];
 const BREAKS = [5, 10, 15, 20, 30, 45, 60];
@@ -269,44 +279,56 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
   if (!d) return <Modal title={t("Randevu")} onClose={onClose}><p className="text-sm text-muted">{t("Yükleniyor…")}</p></Modal>;
 
   const c = d.customer;
+  const remKey = [...remind].sort((a, b) => b - a).join(",");
   return (
-    <Modal wide title={isNew ? t("Yeni randevu") : t("Randevuyu düzenle")} onClose={tryClose} headerExtra={<>{dirty && <span className="pill warn">{t("Kaydedilmedi")}</span>}<span className={`pill ${status === "no_show" || status === "cancelled" ? "bad" : status === "pending" ? "warn" : "good"}`}>{t(ST[status])}</span></>}>
+    <Modal wide title={isNew ? t("Yeni randevu") : t("Randevuyu düzenle")} onClose={tryClose} headerExtra={<>{dirty && !isNew && <span className="pill warn">{t("Kaydedilmedi")}</span>}{!isNew && <span className={`pill ${status === "no_show" || status === "cancelled" ? "bad" : status === "pending" ? "warn" : "good"}`}>{t(ST[status])}</span>}</>}>
       <div className="grid gap-4">
-        {/* Tarih */}
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="f">{t("Tarih")}<span className="inp"><input type="date" value={date} disabled={locked} onChange={(e) => changeDate(e.target.value)} /></span></label>
-          {isNew && props.onReserve && <button type="button" className="btn ghost sm" onClick={() => { if (dirty && !confirm(t("Kaydedilmemiş değişiklikler var. Kaydetmeden kapatılsın mı?"))) return; props.onReserve!(); }}>⛔ {t("Bunun yerine zamanı rezerve et")}</button>}
-          {sale && <span className="pill good">{t("Ödendi · {sum}", { sum: money(sale.total) })}</span>}
-          {sale && canWrite && confirmAct !== "void" && <button type="button" className="btn ghost sm text-bad" disabled={pending} onClick={() => { setErr(""); setConfirmAct("void"); }}>{t("Ödemeyi iptal et")}</button>}
-        </div>
-
-        {/* Hizmet satırları */}
-        <div className="grid gap-2 border-y border-line py-3">
-          <div className="hidden lg:grid grid-cols-[1.5fr_84px_2.2fr_92px_90px_64px_80px_90px_28px] gap-2 text-[11px] font-semibold text-muted uppercase tracking-wide">
-            <span>{t("Uzman")}</span><span>{t("Saat")}</span><span>{t("Hizmet")}</span><span>{t("Süre")}</span><span>{t("Fiyat")}</span><span>{t("İnd. %")}</span><span>{t("İnd. ₺")}</span><span className="text-right">{t("Toplam")}</span><span />
+        {/* Uzman · Tarih · Saat (DIKIDI gibi tek satır; ilk hizmetin uzmanı/saati) */}
+        {lines[0] && (
+          <div className="grid grid-cols-2 md:grid-cols-[1fr_190px_150px] gap-3 items-end">
+            <label className="f col-span-2 md:col-span-1">{t("Uzman")}<span className="inp"><select value={lines[0].staffId ?? ""} disabled={locked} onChange={(e) => setLine(lines[0].key, { staffId: e.target.value || null })}><option value="">{t("— atanmamış —")}</option>{staff.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select></span></label>
+            <label className="f">{t("Tarih")}<span className="inp"><input type="date" value={date} disabled={locked} onChange={(e) => changeDate(e.target.value)} /></span></label>
+            <label className="f">{t("Saat")}<span className="inp"><input type="time" step={300} value={lines[0].time} disabled={locked} onChange={(e) => setLine(lines[0].key, { time: e.target.value })} /></span></label>
           </div>
-          {lines.map((l) => { const fi = freeInfo(l); return (
+        )}
+        {sale && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="pill good">{t("Ödendi · {sum}", { sum: money(sale.total) })}</span>
+            {canWrite && confirmAct !== "void" && <button type="button" className="btn ghost sm text-bad" disabled={pending} onClick={() => { setErr(""); setConfirmAct("void"); }}>{t("Ödemeyi iptal et")}</button>}
+          </div>
+        )}
+
+        {/* Hizmet · Süre · Fiyat · İndirim % · İndirim ₺ · Toplam */}
+        <div className="grid gap-2 border-y border-line py-3">
+          <div className="hidden md:grid grid-cols-[2.4fr_100px_100px_72px_86px_96px_28px] gap-2 text-[13px] text-muted">
+            <span>{t("Hizmet")}</span><span>{t("Süre")}</span><span>{t("Fiyat")}</span><span>{t("İnd. %")}</span><span>{t("İnd. ₺")}</span><span>{t("Toplam")}</span><span />
+          </div>
+          {lines.map((l, i) => { const fi = freeInfo(l); return (
             <div key={l.key} className="grid gap-1">
-              <div className="grid grid-cols-6 lg:grid-cols-[1.5fr_84px_2.2fr_92px_90px_64px_80px_90px_28px] gap-2 items-center rounded-xl lg:rounded-none bg-sunk/40 lg:bg-transparent p-2 lg:p-0">
-                <span className="inp col-span-2 lg:col-span-1 order-first lg:order-none"><select aria-label={t("Uzman")} value={l.staffId ?? ""} disabled={locked} onChange={(e) => setLine(l.key, { staffId: e.target.value || null })}><option value="">{t("— atanmamış —")}</option>{staff.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select></span>
-                <span className="inp col-span-2 lg:col-span-1 order-first lg:order-none"><input aria-label={t("Saat")} type="time" step={300} value={l.time} disabled={locked} onChange={(e) => setLine(l.key, { time: e.target.value })} /></span>
-                <div className="col-span-6 lg:col-span-1 min-w-0"><ServiceCombobox services={servicesFor(l.staffId)} categories={categories} value={l.serviceId} label={l.serviceName} disabled={locked} onPick={(id) => pickService(l.key, id)} /></div>
-                <span className="inp col-span-2 lg:col-span-1 order-first lg:order-none"><select aria-label={t("Süre")} value={l.duration} disabled={locked} onChange={(e) => setLine(l.key, { duration: e.target.value })}>{[...new Set([...DURS, Number(l.duration) || 60])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{duration(m, lang)}</option>)}</select></span>
-                <span className="inp col-span-2 lg:col-span-1"><input aria-label={t("Fiyat")} inputMode="decimal" className="text-right" value={l.price} disabled={locked} onChange={(e) => setPrice(l.key, e.target.value)} /></span>
+              {i > 0 && (
+                <div className="grid grid-cols-[1fr_150px] gap-2 pt-2 border-t border-dashed border-line">
+                  <span className="inp"><select aria-label={t("Uzman")} value={l.staffId ?? ""} disabled={locked} onChange={(e) => setLine(l.key, { staffId: e.target.value || null })}><option value="">{t("— atanmamış —")}</option>{staff.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select></span>
+                  <span className="inp"><input aria-label={t("Saat")} type="time" step={300} value={l.time} disabled={locked} onChange={(e) => setLine(l.key, { time: e.target.value })} /></span>
+                </div>
+              )}
+              <div className="grid grid-cols-6 md:grid-cols-[2.4fr_100px_100px_72px_86px_96px_28px] gap-2 items-center">
+                <div className="col-span-6 md:col-span-1 min-w-0"><ServiceCombobox services={servicesFor(l.staffId)} categories={categories} value={l.serviceId} label={l.serviceName} disabled={locked} onPick={(id) => pickService(l.key, id)} /></div>
+                <span className="inp col-span-2 md:col-span-1"><select aria-label={t("Süre")} value={l.duration} disabled={locked} onChange={(e) => setLine(l.key, { duration: e.target.value })}>{[...new Set([...DURS, Number(l.duration) || 60])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{duration(m, lang)}</option>)}</select></span>
+                <span className="inp col-span-2 md:col-span-1"><input aria-label={t("Fiyat")} inputMode="decimal" className="text-right" value={l.price} disabled={locked} onChange={(e) => setPrice(l.key, e.target.value)} /></span>
                 <span className="inp"><input aria-label={t("İndirim yüzde")} inputMode="decimal" className="text-right" value={l.discPct} disabled={locked} onChange={(e) => setPct(l.key, e.target.value)} /></span>
                 <span className="inp"><input aria-label={t("İndirim tutar")} inputMode="decimal" className="text-right" value={l.discAmt} disabled={locked} onChange={(e) => setAmt(l.key, e.target.value)} /></span>
-                <b className="num text-right col-span-1">{money(lineTotal(l))}</b>
+                <b className="num text-right col-span-5 md:col-span-1 rounded-lg border border-line px-2 py-2">{money(lineTotal(l))}</b>
                 {!locked && lines.length > 1 ? <button type="button" className="btn ghost sm px-1" aria-label={t("Satırı kaldır")} onClick={() => setLines(lines.filter((x) => x.key !== l.key))}>✕</button> : <span />}
               </div>
               {l.packageId && <span className="text-[11px] text-good">{t("Paketten düşüldü")}</span>}
               {!locked && l.rule && l.price === l.auto && <span className="text-[11px] text-green">⚡ {t("Esnek fiyat")}: {l.rule.name} ({ruleEffect(l.rule, t)})</span>}
               {notAllowed(l) && <span className="text-xs text-warn">{t("Bu uzmanın hizmet listesinde bu işlem yok (Personel → Hizmetler).")}</span>}
-              {fi && <span className={`text-xs ${fi.bad ? "text-bad" : "text-good"}`}>{fi.text}</span>}
+              {fi && <span className={`text-[13px] ${fi.bad ? "text-bad" : "text-muted"}`}>{fi.text}</span>}
             </div>
           ); })}
           <div className="flex items-center justify-between">
-            {!locked ? <button type="button" className="btn ghost sm" onClick={addLine}>{t("+ Hizmet ekle")}</button> : <span />}
-            <span className="text-sm">{t("Toplam")} <b className="font-display text-xl num ml-1">{money(total)}</b></span>
+            {!locked ? <button type="button" className="text-sm text-green font-semibold hover:underline" onClick={addLine}>{t("+ Hizmet ekle")}</button> : <span />}
+            {(lines.length > 1 || !!d?.products?.length) && <span className="text-sm">{t("Toplam")} <b className="font-display text-xl num ml-1">{money(total)}</b></span>}
           </div>
           {!!d?.products?.length && (
             <div className="grid gap-1 border-t border-line pt-2">
@@ -321,22 +343,22 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
           )}
         </div>
 
-        {/* Promo + mola */}
-        <div className="grid md:grid-cols-2 gap-3 border-b border-line pb-3">
-          <div className="grid gap-1">
-            <div className="flex gap-2"><span className="inp flex-1"><input placeholder={t("Promosyon kodu")} value={promo} disabled={locked} onChange={(e) => setPromo(e.target.value.toUpperCase())} /></span><button type="button" className="btn ghost sm" disabled={locked || !promo || pending} onClick={applyPromo}>{t("Uygula")}</button></div>
-            {promoInfo && <span className="text-xs text-muted">{promoInfo}</span>}
-          </div>
-          <div className="flex items-center gap-2">
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={brk > 0} disabled={locked} onChange={(e) => setBrk(e.target.checked ? 15 : 0)} /> {t("Randevu sonrası mola")}</label>
-            <span className="inp"><select value={brk || ""} disabled={locked || !brk} onChange={(e) => setBrk(Number(e.target.value))}><option value="">—</option>{BREAKS.map((b) => <option key={b} value={b}>{b} {minLabel(lang)}</option>)}</select></span>
-          </div>
+        {/* Promosyon kodu */}
+        <div className="grid gap-1 border-b border-line pb-3">
+          <span className="inp max-w-[260px]"><input placeholder={t("Promosyon kodu")} value={promo} disabled={locked} onChange={(e) => setPromo(e.target.value.toUpperCase())} onBlur={() => { if (promo && !locked) applyPromo(); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (promo) applyPromo(); } }} /></span>
+          {promoInfo && <span className="text-xs text-muted">{promoInfo}</span>}
+        </div>
+
+        {/* Randevu sonrası mola */}
+        <div className="flex items-center gap-4 border-b border-line pb-3">
+          <label className="flex items-center gap-2 text-sm min-w-[220px]"><input type="checkbox" checked={brk > 0} disabled={locked} onChange={(e) => setBrk(e.target.checked ? 15 : 0)} /> {t("Randevu sonrası mola")}</label>
+          <span className="inp w-[200px]"><select value={brk || ""} disabled={locked || !brk} onChange={(e) => setBrk(Number(e.target.value))}><option value="">—</option>{BREAKS.map((b) => <option key={b} value={b}>{b} {minLabel(lang)}</option>)}</select></span>
         </div>
 
         {/* Müşteri + durum */}
         <div className="grid md:grid-cols-[1.3fr_1fr] gap-4 border-b border-line pb-3">
           <div className="grid gap-2">
-            <div className="text-xs font-semibold text-muted">{t("Müşteri")}</div>
+            <div className="text-[13px] text-muted">{t("Müşteri")}</div>
             {anon ? <p className="rounded-xl bg-sunk px-3 py-2 text-sm text-muted">{t("Anonim randevu (müşteri kaydı yok)")}</p> : (
               <div className="flex items-start gap-2">
                 <div className="flex-1 min-w-0">{locked && customer ? <div className="rounded-xl bg-green-soft px-3 py-2 font-semibold">{customer.first_name} {customer.last_name}</div> : <CustomerPicker value={customer} onChange={setCustomer} onNew={setNewCust} />}</div>
@@ -357,7 +379,7 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
             {c && !anon && customer?.id === c.id && <FormHints customerId={c.id} visitId={visitId ?? ""} flags={c.health_flags ?? []} forms={d.forms} services={lines.map((l) => l.serviceName)} />}
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={anon} disabled={locked} onChange={(e) => setAnon(e.target.checked)} /> {t("Anonim")}</label>
           </div>
-          <div className="grid gap-2 content-start">
+          <div className="grid gap-2 content-start md:pt-7">
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={status !== "pending"} disabled={locked || ["arrived", "completed", "no_show", "cancelled"].includes(status)} onChange={(e) => setStatus(e.target.checked ? "confirmed" : "pending")} /> {t("Onaylandı")}</label>
             {!isNew && <div className="grid grid-cols-2 gap-2">
               <button type="button" className={`btn ${status === "arrived" ? "" : "ghost"}`} disabled={locked || pending || status === "completed"} onClick={() => flag("arrived")}>{t("Geldi")}</button>
@@ -382,12 +404,17 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
         {/* Bildirimler */}
         <div className="grid md:grid-cols-2 gap-4 border-b border-line pb-3">
           <div className="grid gap-2">
-            <div className="text-xs font-semibold text-muted">{t("Hatırlatma bildirimleri")}</div>
-            <div className="flex flex-wrap gap-1.5">{REMIND.map((o) => { const on = remind.includes(o.v); return <button key={o.v} type="button" disabled={locked} className={`pill ${on ? "good" : ""}`} onClick={() => setRemind(on ? remind.filter((x) => x !== o.v) : [...remind, o.v].sort((a, b) => a - b))}>{on ? "✓ " : ""}{t(o.l)}</button>; })}</div>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={remindConfirm} disabled={locked} onChange={(e) => setRemindConfirm(e.target.checked)} /> {t("Onay iste (müşteri “geliyorum” desin)")}</label>
+            <div className="text-[13px] text-muted">{t("Hatırlatmalar")}</div>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inp w-[220px]"><select value={remKey} disabled={locked} onChange={(e) => setRemind(e.target.value ? e.target.value.split(",").map(Number) : [])}>
+                {[...REMIND_SETS, ...(REMIND_SETS.some((o) => o.v === remKey) ? [] : [{ v: remKey, l: remind.map((m) => REMIND.find((x) => x.v === m)?.l ?? `${m} dk`).join(" + ") }])].map((o) => <option key={o.v} value={o.v}>{t(o.l)}</option>)}
+              </select></span>
+              <label className="flex items-center gap-2 text-sm" title={t("Müşteriden “geliyorum” onayı istenir")}><input type="checkbox" checked={remindConfirm} disabled={locked} onChange={(e) => setRemindConfirm(e.target.checked)} /> {t("Onay iste")}</label>
+            </div>
+            <span className="text-[12px] text-muted">{t("En fazla 2 hatırlatma")}</span>
             {!isNew && <button type="button" className="text-xs text-green font-semibold hover:underline justify-self-start" onClick={() => setPanel(panel === "notif" ? "" : "notif")}>{t("Bildirim geçmişi ({n})", { n: d.messages.length })}</button>}
           </div>
-          <label className="f content-start">{t("Yorum ve bahşiş isteği")}<span className="inp"><select value={review} disabled={locked} onChange={(e) => setReview(e.target.value)}>{REVIEW.map((o) => <option key={o.v} value={o.v}>{t(o.l)}</option>)}</select></span></label>
+          <label className="f content-start text-[13px]">{t("Yorum ve bahşiş isteği")}<span className="inp"><select value={review} disabled={locked} onChange={(e) => setReview(e.target.value)}>{REVIEW.map((o) => <option key={o.v} value={o.v}>{t(o.l)}</option>)}</select></span></label>
         </div>
         {panel === "notif" && (
           <div className="rounded-xl border border-line p-2 grid gap-1 max-h-56 overflow-y-auto text-sm">
@@ -469,12 +496,12 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
           {!isNew && <button type="button" className="text-sm text-green font-semibold hover:underline" onClick={() => setPanel(panel === "audit" ? "" : "audit")}>{t("Değişiklik geçmişi")}</button>}
           {!isNew && canWrite && !sale && confirmAct !== "delete" && <button type="button" className="text-sm text-bad hover:underline px-2" disabled={pending} onClick={() => { setErr(""); setConfirmAct("delete"); }}>🗑 {t("Randevuyu sil")}</button>}
           <span className="flex-1" />
-          {isNew && <button type="button" className="btn ghost" disabled={pending} onClick={tryClose}>{t("Vazgeç")}</button>}
+          {isNew && props.onReserve && <button type="button" className="text-sm text-muted hover:underline px-2" onClick={() => { if (dirty && !confirm(t("Kaydedilmemiş değişiklikler var. Kaydetmeden kapatılsın mı?"))) return; props.onReserve!(); }}>⛔ {t("Bunun yerine zamanı rezerve et")}</button>}
           {!isNew && canWrite && !sale && status !== "cancelled" && <button type="button" className="text-sm text-bad font-semibold hover:underline px-2" disabled={pending} onClick={() => flag("cancelled")}>{t("Randevuyu iptal et")}</button>}
           {!isNew && canWrite && !sale && status === "cancelled" && !initialSnap.includes('"cancelled"') && <button type="button" className="text-sm text-green font-semibold hover:underline px-2" onClick={() => flag("cancelled")}>{t("İptali geri al")}</button>}
           {!isNew && canWrite && <button type="button" className="btn ghost" disabled={pending} onClick={() => setPanel(panel === "repeat" ? "" : "repeat")}>{t("Randevuyu tekrarla")}</button>}
           {!isNew && canWrite && !sale && status !== "cancelled" && <button type="button" className="btn" style={{ background: "var(--good)" }} disabled={pending} onClick={createSale}>{t("Satış oluştur")}</button>}
-          {!locked && <button type="button" className="btn" disabled={pending || (!dirty && !isNew)} onClick={() => save()}>{pending ? t("Kaydediliyor…") : isNew ? t("Randevuyu kaydet") : dirty ? t("Kaydet") : t("Kaydedildi")}</button>}
+          {!locked && <button type="button" className="btn" disabled={pending || (!dirty && !isNew)} onClick={() => save()}>{pending ? t("Kaydediliyor…") : isNew ? t("Kaydet") : dirty ? t("Kaydet") : t("Kaydedildi")}</button>}
         </div>
       </div>
       {topUp && c && <TopUpDialog customerId={c.id} customerName={`${c.first_name} ${c.last_name}`.trim()} balance={Number(c.balance) + extraBalance} onClose={() => setTopUp(false)} onDone={(amt) => { setExtraBalance((b) => b + amt); setTopUp(false); router.refresh(); }} />}

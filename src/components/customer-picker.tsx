@@ -44,32 +44,39 @@ export function CustomerPicker(props: {
     );
   }
 
+  const startNew = () => {
+    const t = q.trim();
+    const digits = t.replace(/[^\d+]/g, "");
+    if (digits.length >= 7 && /^[\d\s+()-]+$/.test(t)) setNc({ first_name: "", last_name: "", phone: digits });
+    else { const [f, ...rest] = t.split(/\s+/); setNc({ first_name: f ?? "", last_name: rest.join(" "), phone: "" }); }
+    setMode("new");
+  };
+
   return (
     <div className="grid gap-2">
-      <div className="flex gap-1 bg-sunk p-1 rounded-lg w-max">
-        <button type="button" className={`btn sm ${mode === "search" ? "" : "ghost"}`} onClick={() => setMode("search")}>{tr("Kayıtlı müşteri")}</button>
-        <button type="button" className={`btn sm ${mode === "new" ? "" : "ghost"}`} onClick={() => setMode("new")}>{tr("Yeni müşteri")}</button>
-      </div>
       {mode === "search" ? (
         <>
-          <span className="inp"><input placeholder={tr("Ad, soyad veya telefon…")} value={q} onChange={(e) => setQ(e.target.value)} autoFocus /></span>
-          {res.length > 0 && (
-            <div className="rounded-xl border border-line divide-y divide-line max-h-44 overflow-y-auto">
+          <span className="inp"><input placeholder={tr("Müşteri adı, telefon veya kart")} value={q} onChange={(e) => setQ(e.target.value)} /></span>
+          {q.trim().length >= 2 && (
+            <div className="rounded-xl border border-line divide-y divide-line max-h-52 overflow-y-auto">
               {res.map((c) => (
                 <button key={c.id} type="button" className="w-full text-left px-3 py-2 hover:bg-sunk flex items-center gap-2" onClick={() => props.onChange(c)}>
                   <span className="w-7 h-7 rounded-full bg-green-soft text-green grid place-items-center text-xs font-bold">{initials(c.first_name, c.last_name)}</span>
                   <span className="min-w-0"><span className="font-semibold text-sm block truncate">{fullName(c)}</span><span className="text-[11px] text-muted">{c.phone}</span></span>
                 </button>
               ))}
+              <button type="button" className="w-full text-left px-3 py-2 hover:bg-sunk text-sm text-green font-semibold" onClick={startNew}>＋ {tr("Yeni müşteri ekle")}: “{q.trim()}”</button>
             </div>
           )}
-          {q.trim().length >= 2 && !res.length && <p className="text-xs text-muted">{tr("Bulunamadı — “Yeni müşteri” ile ekleyin.")}</p>}
         </>
       ) : (
-        <div className="grid grid-cols-2 gap-2">
-          <label className="f">{tr("Ad")}<span className="inp"><input value={nc.first_name} onChange={(e) => setNc({ ...nc, first_name: e.target.value })} autoFocus /></span></label>
-          <label className="f">{tr("Soyad")}<span className="inp"><input value={nc.last_name} onChange={(e) => setNc({ ...nc, last_name: e.target.value })} /></span></label>
-          <PhoneInput label={tr("Telefon")} className="col-span-2" value={nc.phone} onChange={(v) => setNc({ ...nc, phone: v })} />
+        <div className="grid gap-2">
+          <div className="grid grid-cols-2 gap-2">
+            <label className="f">{tr("Ad")}<span className="inp"><input value={nc.first_name} onChange={(e) => setNc({ ...nc, first_name: e.target.value })} autoFocus /></span></label>
+            <label className="f">{tr("Soyad")}<span className="inp"><input value={nc.last_name} onChange={(e) => setNc({ ...nc, last_name: e.target.value })} /></span></label>
+            <PhoneInput label={tr("Telefon")} className="col-span-2" value={nc.phone} onChange={(v) => setNc({ ...nc, phone: v })} />
+          </div>
+          <button type="button" className="text-xs text-green font-semibold hover:underline justify-self-start" onClick={() => setMode("search")}>← {tr("Kayıtlı müşteri ara")}</button>
         </div>
       )}
     </div>

@@ -173,5 +173,16 @@ const d: Record<string, [string, string]> = {
   "Evet, kalıcı olarak sil": ["Yes, delete permanently", "Да, удалить навсегда"],
   "Randevuyu sil": ["Delete appointment", "Удалить запись"],
   "Randevuyu kaydet": ["Save appointment", "Сохранить запись"],
+  "Hatırlatmalar": ["Reminders", "Напоминания"],
+  "Hatırlatma yok": ["No reminder", "Не напоминать"],
+  "1 gün + 1 saat önce": ["1 day + 1 hour before", "За 1 день + за 1 час"],
+  "1 gün + 3 saat önce": ["1 day + 3 hours before", "За 1 день + за 3 часа"],
+  "2 gün + 1 gün önce": ["2 days + 1 day before", "За 2 дня + за 1 день"],
+  "Onay iste": ["Ask to confirm", "С подтверждением"],
+  "En fazla 2 hatırlatma": ["No more than 2 reminders", "Не более 2х напоминаний"],
+  "Müşteri adı, telefon veya kart": ["Client name, phone or card", "Имя клиента, телефон или карта"],
+  "Yeni müşteri ekle": ["Add new client", "Добавить нового клиента"],
+  "Kayıtlı müşteri ara": ["Search existing clients", "Искать среди клиентов"],
+  "Müşteriden “geliyorum” onayı istenir": ["The client is asked to confirm attendance", "Клиента попросят подтвердить визит"],
 };
 export default d;
