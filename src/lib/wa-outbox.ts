@@ -1,7 +1,8 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/server";
 import { DEFAULT_TEMPLATES } from "@/lib/brand-voice";
-import { fill, fmtForLocale, fmtTime, pickLocale, type MsgLocale } from "@/lib/messages";
+import { fmtForLocale, fmtTime, type MsgLocale } from "@/lib/messages";
+import { buildMessage } from "@/lib/msg-lang";
 import { normalizePhone } from "@/lib/format";
 
 /** Online talep onaylanınca müşteriye gidecek onay mesajını wa_outbox kuyruğuna ekler.
@@ -16,20 +17,25 @@ export async function queueOnlineConfirmed(o: { requestId: string; visitId: stri
   if (!r) return null;
   const phone = normalizePhone(r.phone);
   if (!/^\+\d{10,15}$/.test(phone)) return null;
-  const loc: MsgLocale = pickLocale({ locale: r.locale, phone, first_name: r.first_name, last_name: r.last_name });
-  const { data: tpl } = await db.from("message_templates").select("body").eq("kind", "online_confirmed").eq("locale", loc).maybeSingle();
+  const { data: cust } = o.customerId ? await db.from("customers").select("gender").eq("id", o.customerId).maybeSingle() : { data: null };
+  const tpls = new Map<string, string>();
+  for (const t of (await db.from("message_templates").select("locale, body").eq("kind", "online_confirmed")).data ?? []) tpls.set(t.locale, t.body);
   const { data: st } = await db.from("settings").select("business_name").eq("id", 1).maybeSingle();
   const svc = r.service as unknown as { name_tr: string; name_en: string | null; name_ru: string | null } | null;
   const staff = r.staff as unknown as { full_name: string } | null;
-  const svcName = (loc === "en" ? svc?.name_en : loc === "ru" ? svc?.name_ru : null) || svc?.name_tr || "";
-  const body = fill(tpl?.body || DEFAULT_TEMPLATES.online_confirmed[loc], {
-    ad: (r.first_name || "").trim(),
-    tarih: fmtForLocale(r.starts_at, loc),
-    saat: fmtTime(r.starts_at),
-    hizmetler: svcName,
-    personel: staff?.full_name ?? "",
-    salon: st?.business_name || "Bamboo Beauty Lifes",
-  });
+  // Müşteri online sayfayı hangi dilde kullandıysa o dilde (kesin bilgi)
+  const { body } = buildMessage(
+    (l) => tpls.get(l) || DEFAULT_TEMPLATES.online_confirmed[l],
+    { first_name: r.first_name, last_name: r.last_name, phone, gender: cust?.gender ?? null },
+    (l: MsgLocale) => ({
+      tarih: fmtForLocale(r.starts_at, l),
+      saat: fmtTime(r.starts_at),
+      hizmetler: (l === "en" ? svc?.name_en : l === "ru" ? svc?.name_ru : null) || svc?.name_tr || "",
+      personel: staff?.full_name ?? "",
+      salon: st?.business_name || "Bamboo Beauty Lifes",
+    }),
+    r.locale,
+  );
   // Aynı ziyaret için ikinci kez kuyruğa girmesin
   const { data: dup } = await db.from("wa_outbox").select("id").eq("visit_id", o.visitId).eq("kind", "online_confirmed").neq("status", "cancelled").limit(1);
   if (dup?.length) return dup[0].id as string;
