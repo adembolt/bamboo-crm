@@ -29,12 +29,25 @@ async function claimOutbox(db: Db) {
   if (!br?.send_enabled) return json({ enabled: false, messages: [] });
   try { await runScheduler(db); } catch (e) { console.error("wa-scheduler", e); }
   const cutoff = new Date(Date.now() - MAX_AGE_MS).toISOString();
-  await db.from("wa_outbox").update({ status: "cancelled", error: "süresi geçti (12 saat)" }).eq("status", "queued").lt("created_at", cutoff);
+  // Olay mesajları 12 saatte, toplu tebrikler 3 günde eskir
+  await db.from("wa_outbox").update({ status: "cancelled", error: "süresi geçti (12 saat)" }).eq("status", "queued").lt("created_at", cutoff).not("kind", "like", "holiday_%");
+  await db.from("wa_outbox").update({ status: "cancelled", error: "süresi geçti (3 gün)" }).eq("status", "queued").lt("created_at", new Date(Date.now() - 3 * 24 * 3600_000).toISOString()).like("kind", "holiday_%");
   // Yarıda kalmış (köprü çöktü) gönderimler tekrar denenmez: çift mesaj riskine karşı "failed"
-  await db.from("wa_outbox").update({ status: "failed", error: "gönderim yarıda kaldı" }).eq("status", "sending").lt("created_at", new Date(Date.now() - 15 * 60_000).toISOString());
-  const { data: q } = await db.from("wa_outbox").select("id, to_phone, body").eq("status", "queued").order("created_at").limit(5);
+  await db.from("wa_outbox").update({ status: "failed", error: "gönderim yarıda kaldı" }).eq("status", "sending").lt("created_at", new Date(Date.now() - 15 * 60_000).toISOString()).not("kind", "like", "holiday_%");
+  const { data: q0 } = await db.from("wa_outbox").select("id, to_phone, body").eq("status", "queued").not("kind", "like", "holiday_%").order("created_at").limit(5);
+  const q = [...(q0 ?? [])];
+  // Toplu tebrik: yalnız 10:00–20:00 arası ve en fazla dakikada ~1 (numara engellenmesin)
+  const hr = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/Istanbul" }).format(new Date()));
+  if (q.length < 5 && hr >= 10 && hr < 20) {
+    const { data: last } = await db.from("wa_outbox").select("sent_at").like("kind", "holiday_%").not("sent_at", "is", null).order("sent_at", { ascending: false }).limit(1);
+    const lastAt = last?.[0]?.sent_at ? new Date(last[0].sent_at).getTime() : 0;
+    if (Date.now() - lastAt > 55_000) {
+      const { data: h } = await db.from("wa_outbox").select("id, to_phone, body").eq("status", "queued").like("kind", "holiday_%").order("created_at").limit(1);
+      q.push(...(h ?? []));
+    }
+  }
   const out: { id: string; to: string; body: string }[] = [];
-  for (const m of q ?? []) {
+  for (const m of q) {
     const { data: got } = await db.from("wa_outbox").update({ status: "sending" }).eq("id", m.id).eq("status", "queued").select("id");
     if (got?.length) out.push({ id: m.id, to: m.to_phone, body: m.body });
   }

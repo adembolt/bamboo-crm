@@ -2,7 +2,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/server";
 import { DEFAULT_TEMPLATES } from "@/lib/brand-voice";
 import { fmtForLocale, fmtTime, type Fill, type MsgKind, type MsgLocale } from "@/lib/messages";
-import { buildMessage } from "@/lib/msg-lang";
+import { buildMessage, confidentLocale, genderOf } from "@/lib/msg-lang";
 import { normalizePhone } from "@/lib/format";
 
 /* Otomatik WhatsApp mesajları (DIKIDI "Bildirim türleri" ile aynı kurallar):
@@ -24,6 +24,32 @@ type Visit = { id: string; status: string; source: string | null; created_at: st
 const istHour = (d: Date) => Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/Istanbul" }).format(d));
 const istMD = (d: Date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(d).slice(5);
 const istYear = (d: Date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(d).slice(0, 4);
+
+/** Dakikada ~1 tebrik × 10 saat */
+export const HOLIDAY_PER_DAY = 550;
+/** Diyanet takvimi — bayramın 1. günü (yeni yıllar eklenmeli) */
+const BAYRAM: Record<string, { ramazan: string; kurban: string }> = {
+  "2027": { ramazan: "03-09", kurban: "05-16" },
+};
+type Hol = { kind: MsgKind; year: string; women?: boolean; trOnly?: boolean; daysBefore: number };
+function secondSundayOfMay(y: number) { const d = new Date(Date.UTC(y, 4, 1)); const add = (7 - d.getUTCDay()) % 7; return `05-${String(1 + add + 7).padStart(2, "0")}`; }
+/** Bugün ya da yarın olan özel günler (yarın olanlar yalnız kalabalıksa erken başlar) */
+function holidaysAround(now: Date): Hol[] {
+  const res: Hol[] = [];
+  for (const off of [0, 1]) {
+    const d = new Date(now.getTime() + off * DAY);
+    const yr = istYear(d), md = istMD(d), y = Number(yr);
+    const days: [MsgKind, string, Partial<Hol>][] = [
+      ["holiday_newyear", "12-31", {}],
+      ["holiday_valentine", "02-14", {}],
+      ["holiday_womens", "03-08", { women: true }],
+      ["holiday_mothers", secondSundayOfMay(y), { women: true }],
+    ];
+    if (BAYRAM[yr]) days.push(["holiday_ramazan", BAYRAM[yr].ramazan, { trOnly: true }], ["holiday_kurban", BAYRAM[yr].kurban, { trOnly: true }]);
+    for (const [kind, day, extra] of days) if (day === md) res.push({ kind, year: yr, daysBefore: off, ...extra });
+  }
+  return res;
+}
 
 let lastRun = 0;
 let running = false;
@@ -133,6 +159,18 @@ async function run(db: Db) {
   if (istHour(now) >= 10 && istHour(now) < 20 && tenAm >= since) {
     const { data: cs } = await db.from("customers").select("id, first_name, last_name, phone, locale, nationality, is_blocked, gender, birth_date").not("birth_date", "is", null);
     for (const c of (cs ?? []) as Cust[]) if (c.birth_date?.slice(5) === md) add(`birthday:${yr}:${c.id}`, "birthday", c, null, () => ({}));
+  }
+
+  // Özel günler: tüm müşterilere tebrik (gönderim köprüde dakikada ~1, 10:00–20:00 arası yayılır)
+  for (const h of holidaysAround(now)) {
+    const { count } = await db.from("wa_outbox").select("id", { count: "exact", head: true }).like("dedupe_key", `${h.kind}:${h.year}:%`);
+    if (count) continue;                                    // bu özel gün için kuyruk zaten oluşturuldu
+    const { data: cs } = await db.from("customers").select("id, first_name, last_name, phone, locale, nationality, is_blocked, gender");
+    const list = ((cs ?? []) as Cust[]).filter((c) => (h.women ? genderOf(c) === "f" : true) && (h.trOnly ? confidentLocale(c) === "tr" : true));
+    // Kişi sayısı bir günde gönderilebilecekten fazlaysa bir gün önceden başla
+    if (h.daysBefore === 1 && list.length <= HOLIDAY_PER_DAY) continue;
+    if (h.daysBefore === 0 && istHour(now) < 10) continue;
+    for (const c of list) add(`${h.kind}:${h.year}:${c.id}`, h.kind, c, null, () => ({ yil: h.kind === "holiday_newyear" ? String(Number(h.year) + 1) : "" }));
   }
 
   if (!out.length) return { queued: 0 };
