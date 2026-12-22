@@ -38,7 +38,7 @@ export function SeasonalToggle() {
 export function SeasonalDecor() {
   const flakes = useMemo(() => Array.from({ length: 28 }, (_, i) => {
     const r = (n: number) => { const x = Math.sin(i * 9301 + n * 49297) * 233280; return x - Math.floor(x); };
-    return { left: r(1) * 100, size: 8 + r(2) * 10, dur: 14 + r(3) * 16, delay: -r(4) * 30, drift: (r(5) - 0.5) * 60, op: 0.25 + r(6) * 0.3 };
+    return { left: r(1) * 100, size: 8 + r(2) * 10, dur: 14 + r(3) * 16, delay: -r(4) * 30, drift: (r(5) - 0.5) * 60, op: 0.4 + r(6) * 0.3 };
   }), []);
   const bulbs = ["#e63946", "#f4d35e", "#2a9d8f", "#4cc9f0", "#f28482", "#90be6d"];
   return (

@@ -140,11 +140,19 @@ html[data-yilbasi] .yilbasi-decor { display: block; }
 .yilbasi-lights span { position: relative; width: 7px; height: 10px; margin-top: 3px; border-radius: 50% 50% 45% 45%; box-shadow: 0 0 6px currentColor; animation: yilbasi-blink 2.1s ease-in-out infinite; }
 @keyframes yilbasi-blink { 0%, 100% { opacity: 1; filter: brightness(1.15); } 50% { opacity: .45; filter: brightness(.8); } }
 .yilbasi-snow { position: fixed; inset: 0; z-index: 30; overflow: hidden; }
-.yilbasi-snow span { position: absolute; top: -24px; color: #b9d3ea; text-shadow: 0 0 2px rgba(255,255,255,.8); animation: yilbasi-fall linear infinite; }
+.yilbasi-snow span { position: absolute; top: -24px; color: #8fb6df; text-shadow: 0 0 3px rgba(255,255,255,.9); animation: yilbasi-fall linear infinite; }
 @keyframes yilbasi-fall { from { transform: translate(0, -24px) rotate(0deg); } to { transform: translate(var(--drift), 105vh) rotate(240deg); } }
 html[data-yilbasi] .dk-top { background: linear-gradient(90deg, #1b2433 0%, #1d2d26 50%, #1b2433 100%); }
-html[data-yilbasi] .dk-side { background-image: radial-gradient(circle at 20% 96%, rgba(255,255,255,.06) 0 40px, transparent 41px); }
 @media (prefers-reduced-motion: reduce) { .yilbasi-snow span, .yilbasi-lights span { animation: none; } .yilbasi-snow { display: none; } }
 @media print { .yilbasi-decor { display: none !important; } }
 @media (max-width: 767px) { .yilbasi-lights { display: none; } }
 html[data-yilbasi] .dk-top a[aria-label*="Bamboo"]::after { content: "🎄"; margin-left: 6px; font-size: 15px; }
+.xmas-tree { display: none; }
+html[data-yilbasi] .xmas-tree { display: grid; place-items: center; gap: 2px; padding-top: 6px; }
+.xmas-tree .xt-light { animation: xt-twinkle 2s ease-in-out infinite; filter: drop-shadow(0 0 3px currentColor); }
+@keyframes xt-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+.xmas-tree .xt-star { transform-origin: 110px 36px; animation: xt-star 2.6s ease-in-out infinite; }
+@keyframes xt-star { 0%, 100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.12) rotate(6deg); } }
+.xmas-tree .xt-glow { transform-origin: 110px 36px; animation: xt-glow 2.6s ease-in-out infinite; }
+@keyframes xt-glow { 0%, 100% { opacity: .55; transform: scale(.9); } 50% { opacity: 1; transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .xmas-tree * { animation: none !important; } }
