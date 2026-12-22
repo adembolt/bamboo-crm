@@ -377,7 +377,7 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
               </div>
             )}
             {hist && !anon && (
-              <button type="button" className="text-sm text-green font-semibold hover:underline justify-self-start" onClick={() => setPanel("history")}>
+              <button type="button" className="text-sm text-green font-semibold hover:underline justify-self-end -mt-1" onClick={() => setPanel("history")}>
                 🕘 {t("Kayıt geçmişi ({n})", { n: hist.rows.length })}
               </button>
             )}
