@@ -75,9 +75,13 @@ async function run(db: Db) {
 
   // Son 3 gün ile önümüzdeki 2 gün arası ziyaretler
   const from = new Date(t - 3 * DAY).toISOString().slice(0, 10), to = new Date(t + 2 * DAY).toISOString().slice(0, 10);
-  const { data: vs } = await db.from("visits")
-    .select("id, status, source, created_at, updated_at, import_ref, remind_offsets, review_request, review_token, customer:customers(id, first_name, last_name, phone, locale, nationality, is_blocked, gender), items:visit_items(starts_at, ends_at, status, service_name, service:services(name_en, name_ru), staff:staff!visit_items_staff_id_fkey(full_name))")
-    .gte("visit_date", from).lte("visit_date", to);
+  const SEL = "id, status, source, created_at, updated_at, import_ref, remind_offsets, review_request, review_token, customer:customers(id, first_name, last_name, phone, locale, nationality, is_blocked, gender), items:visit_items(starts_at, ends_at, status, service_name, service:services(name_en, name_ru), staff:staff!visit_items_staff_id_fkey(full_name))";
+  const { data: near } = await db.from("visits").select(SEL).gte("visit_date", from).lte("visit_date", to);
+  // İleri tarihli randevular: son 6 saatte oluşturulan ya da değiştirilenler de taranır
+  // (yoksa 3+ gün sonraya alınan/oluşturulan randevunun "oluşturuldu" ve "saat değişti" mesajı gitmiyordu)
+  const recent = new Date(t - 6 * HOUR).toISOString();
+  const { data: far } = await db.from("visits").select(SEL).gt("visit_date", to).or(`created_at.gte.${recent},updated_at.gte.${recent}`);
+  const vs = [...(near ?? []), ...(far ?? [])];
 
   const out: { dedupe_key: string; to_phone: string; body: string; kind: string; visit_id: string | null; customer_id: string; meta_start?: string | null }[] = [];
   const add = (key: string, kind: MsgKind, c: Cust, visitId: string | null, f: (loc: MsgLocale) => Omit<Fill, "ad" | "salon">, metaStart: string | null = null) => {
@@ -125,7 +129,7 @@ async function run(db: Db) {
 
     if (v.status === "confirmed" && active.length) {
       // Randevu oluşturuldu (online gelenler hariç; içe aktarılanlar hariç; 2 dk düzenleme payı)
-      if (v.source !== "online" && !v.import_ref && created >= since && t - created >= 2 * MIN && start > t)
+      if (v.source !== "online" && !v.import_ref && created >= since && t - created >= 2 * MIN && t - created < 6 * HOUR && start > t)
         add(`created:${v.id}`, "created", c, v.id, fieldsFor(active), new Date(start).toISOString());
       // Saat değişti: daha önce bildirilen saatten farklıysa (2 dk düzenleme payı)
       const prev = notified.get(v.id);
