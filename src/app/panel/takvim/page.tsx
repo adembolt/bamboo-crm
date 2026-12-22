@@ -114,11 +114,13 @@ export default async function CalendarPage({ searchParams }: PageProps<"/panel/t
       {view === "month" ? <MonthView date={d} counts={counts} /> : view === "list" ? <ListView date={d} items={day.items} staff={day.staff} /> : <CalendarShell side={<>
           <MiniCalendar date={d} busyDays={busyDays} />
           <DaySummary s={summary} canSeeMoney={canWrite} />
-          <section className="panel grid place-items-center gap-3 py-8 text-center" aria-label="Bamboo Beauty Lifes">
-            <BambooLogo size={120} />
-            <div className="leading-tight">
-              <div className="font-display text-xl font-bold text-green">Bamboo Beauty Lifes</div>
-              <div className="text-sm text-muted mt-1">Beauty &amp; Wellness · Marmaris</div>
+          <section className="panel brand-card grid place-items-center gap-3 py-8 text-center" aria-label="Bamboo Beauty Lifes">
+            <div className="brand-head grid place-items-center gap-3">
+              <BambooLogo size={120} />
+              <div className="leading-tight">
+                <div className="font-display text-xl font-bold text-green">Bamboo Beauty Lifes</div>
+                <div className="text-sm text-muted mt-1">Beauty &amp; Wellness · Marmaris</div>
+              </div>
             </div>
             <XmasTree />
           </section>
