@@ -188,5 +188,6 @@ const d: Record<string, [string, string]> = {
   "Gelinen ziyaret": ["Visits", "Визитов"],
   "Toplam ödenen": ["Total paid", "Всего оплачено"],
   "Son ziyaret": ["Last visit", "Последний визит"],
+  "Kayıt geçmişi": ["Appointment history", "История записей"],
 };
 export default d;
