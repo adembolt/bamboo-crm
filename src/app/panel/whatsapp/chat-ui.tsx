@@ -77,7 +77,7 @@ export function ChatUI({ rows, sel, msgs, peer }: { rows: ChatRow[]; sel: string
       {/* Konuşma */}
       <section className={`${sel ? "flex" : "hidden md:flex"} flex-col min-h-0 bg-[#efeae2]`}>
         {!peer ? (
-          <div className="flex-1 grid place-items-center text-sm text-muted">{t("Soldan bir sohbet seçin.")}</div>
+          <div className="flex-1 grid place-items-center text-sm text-[#54656f]">{t("Soldan bir sohbet seçin.")}</div>
         ) : (
           <>
             <div className="flex items-center gap-3 px-3 py-2 bg-surface border-b border-line">
@@ -94,18 +94,18 @@ export function ChatUI({ rows, sel, msgs, peer }: { rows: ChatRow[]; sel: string
               {withSep.map(({ m, sep }) => {
                 return (
                   <div key={m.id} className="grid gap-1.5">
-                    {sep && <div className="justify-self-center text-[11px] bg-white/80 text-muted px-2 py-0.5 rounded-md shadow-sm">{dayLabel(m.ts)}</div>}
-                    <div className={`max-w-[78%] rounded-lg px-2.5 py-1.5 text-sm shadow-sm whitespace-pre-wrap break-words ${m.fromMe ? "justify-self-end bg-[#d9fdd3]" : "justify-self-start bg-white"}`}>
-                      {m.kind !== "text" && KIND_LABEL[m.kind] && <div className="text-xs text-muted">{t(KIND_LABEL[m.kind])}</div>}
+                    {sep && <div className="justify-self-center text-[11px] bg-white/80 text-[#54656f] px-2 py-0.5 rounded-md shadow-sm">{dayLabel(m.ts)}</div>}
+                    <div className={`max-w-[78%] rounded-lg px-2.5 py-1.5 text-sm shadow-sm whitespace-pre-wrap break-words text-[#111b21] ${m.fromMe ? "justify-self-end bg-[#d9fdd3]" : "justify-self-start bg-white"}`}>
+                      {m.kind !== "text" && KIND_LABEL[m.kind] && <div className="text-xs text-[#667781]">{t(KIND_LABEL[m.kind])}</div>}
                       {m.body}
-                      <div className="text-[10px] text-muted text-right mt-0.5">
+                      <div className="text-[10px] text-[#667781] text-right mt-0.5">
                         {hm(m.ts)}{m.fromMe && (m.pending === "failed" ? ` · ${t("gönderilemedi")}` : m.pending ? ` · ${t("gönderiliyor…")}` : " ✓")}
                       </div>
                     </div>
                   </div>
                 );
               })}
-              {!msgs.length && <p className="justify-self-center text-sm text-muted">{t("Bu numarayla kayıtlı mesaj yok.")}</p>}
+              {!msgs.length && <p className="justify-self-center text-sm text-[#54656f]">{t("Bu numarayla kayıtlı mesaj yok.")}</p>}
               <div ref={endRef} />
             </div>
             <div className="bg-surface border-t border-line p-2 grid gap-1">
