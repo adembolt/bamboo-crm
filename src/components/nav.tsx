@@ -14,7 +14,6 @@ export const NAV: Item[] = [
   { key: "randevular", href: "/panel/takvim", label: "Randevular", icon: "▦" },
   { key: "calisma", href: "/panel/personel/takvim", label: "Çalışma takvimi", icon: "◷" },
   { key: "online", href: "/panel/online", label: "Online talepler", icon: "⇲" },
-  { key: "whatsapp", href: "/panel/whatsapp", label: "WhatsApp", icon: "✆" },
   {
     key: "musteriler", label: "Müşteriler", icon: "☺",
     children: [
@@ -90,6 +89,7 @@ export const NAV: Item[] = [
       { href: "/panel/ayarlar/entegrasyonlar", label: "Entegrasyonlar" },
     ],
   },
+  { key: "whatsapp", href: "/panel/whatsapp", label: "WhatsApp", icon: "✆" },
 ];
 
 const bare = (h: string) => h.split(/[?#]/)[0];
