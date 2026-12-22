@@ -25,8 +25,8 @@ const istHour = (d: Date) => Number(new Intl.DateTimeFormat("en-GB", { hour: "2-
 const istMD = (d: Date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(d).slice(5);
 const istYear = (d: Date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(d).slice(0, 4);
 
-/** Dakikada ~1 tebrik × 10 saat */
-export const HOLIDAY_PER_DAY = 550;
+/** ~2 dakikada 1 tebrik × 10 saat (10:00–20:00) */
+export const HOLIDAY_PER_DAY = 280;
 /** Diyanet takvimi — bayramın 1. günü (yeni yıllar eklenmeli) */
 const BAYRAM: Record<string, { ramazan: string; kurban: string }> = {
   "2027": { ramazan: "03-09", kurban: "05-16" },
@@ -161,7 +161,7 @@ async function run(db: Db) {
     for (const c of (cs ?? []) as Cust[]) if (c.birth_date?.slice(5) === md) add(`birthday:${yr}:${c.id}`, "birthday", c, null, () => ({}));
   }
 
-  // Özel günler: tüm müşterilere tebrik (gönderim köprüde dakikada ~1, 10:00–20:00 arası yayılır)
+  // Özel günler: tüm müşterilere tebrik (gönderim köprüde ~2 dakikada 1, 10:00–20:00 arası yayılır)
   for (const h of holidaysAround(now)) {
     const { count } = await db.from("wa_outbox").select("id", { count: "exact", head: true }).like("dedupe_key", `${h.kind}:${h.year}:%`);
     if (count) continue;                                    // bu özel gün için kuyruk zaten oluşturuldu
