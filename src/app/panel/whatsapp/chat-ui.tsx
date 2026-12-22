@@ -52,7 +52,7 @@ export function ChatUI({ rows, sel, msgs, peer }: { rows: ChatRow[]; sel: string
 
   const withSep = msgs.map((m, i) => ({ m, sep: i === 0 || day(m.ts) !== day(msgs[i - 1].ts) }));
   return (
-    <div className="panel p-0 grid md:grid-cols-[320px_1fr] overflow-hidden" style={{ height: "calc(100vh - 150px)", minHeight: 420 }}>
+    <div className="panel p-0 grid md:grid-cols-[260px_1fr] overflow-hidden w-full md:max-w-[max(640px,50vw)]" style={{ height: "calc(100vh - 150px)", minHeight: 420 }}>
       {/* Sohbet listesi */}
       <aside className={`${sel ? "hidden md:flex" : "flex"} flex-col border-r border-line min-h-0`}>
         <div className="p-2 border-b border-line"><span className="inp"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Ara: isim veya numara")} /></span></div>
