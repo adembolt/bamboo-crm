@@ -49,6 +49,7 @@ Randevunuz yeni bir saate alındı ✨
 
 Sizi bekliyoruz 💚 Bu saat size uymuyorsa bu mesaja yazmanız yeterli.
 
+Sevgilerimizle,
 Bamboo Beauty Lifes 🌿`,
     en: `Hello {ad} 🌸
 
@@ -60,6 +61,7 @@ Your appointment has been moved to a new time ✨
 
 We look forward to welcoming you 💚 If this time doesn't suit you, simply reply to this message.
 
+Warm regards,
 Bamboo Beauty Lifes 🌿`,
     ru: `Здравствуйте, {ad} 🌸
 
@@ -71,6 +73,7 @@ Bamboo Beauty Lifes 🌿`,
 
 Ждём вас 💚 Если это время вам не подходит, просто ответьте на это сообщение.
 
+С теплом,
 Bamboo Beauty Lifes 🌿`,
   },
   created: {
@@ -84,6 +87,7 @@ Randevunuz oluşturuldu ✨
 
 Sizi bekliyoruz 💚 Bir değişiklik gerekirse bu mesaja yazmanız yeterli.
 
+Sevgilerimizle,
 Bamboo Beauty Lifes 🌿`,
     en: `Hello {ad} 🌸
 
@@ -95,6 +99,7 @@ Your appointment has been booked ✨
 
 We look forward to welcoming you 💚 If anything changes, simply reply to this message.
 
+Warm regards,
 Bamboo Beauty Lifes 🌿`,
     ru: `Здравствуйте, {ad} 🌸
 
@@ -106,6 +111,7 @@ Bamboo Beauty Lifes 🌿`,
 
 Ждём вас 💚 Если планы изменятся, просто ответьте на это сообщение.
 
+С теплом,
 Bamboo Beauty Lifes 🌿`,
   },
   cancelled: {
@@ -116,7 +122,7 @@ Bamboo Beauty Lifes 🌿`,
 Size uygun yeni bir saat ayarlamak isterseniz bu mesaja yazmanız ya da online randevu sayfamızı kullanmanız yeterli ✨
 {randevu_link}
 
-Sevgilerimizle 💚
+Sevgilerimizle,
 Bamboo Beauty Lifes 🌿`,
     en: `Hello {ad} 🌸
 
@@ -125,7 +131,7 @@ Your appointment on {tarih} at {saat} has been cancelled.
 If you'd like a new time, simply reply to this message or book online ✨
 {randevu_link}
 
-With love 💚
+Warm regards,
 Bamboo Beauty Lifes 🌿`,
     ru: `Здравствуйте, {ad} 🌸
 
@@ -134,7 +140,7 @@ Bamboo Beauty Lifes 🌿`,
 Если захотите выбрать новое время, просто ответьте на это сообщение или запишитесь онлайн ✨
 {randevu_link}
 
-С любовью 💚
+С теплом,
 Bamboo Beauty Lifes 🌿`,
   },
   rebook: {
@@ -145,6 +151,7 @@ Dün iptal olan randevunuz için sizi yeniden ağırlamayı çok isteriz 💚
 Size uygun bir gün ve saat seçmek için bu mesaja yazabilir ya da online randevu sayfamızı kullanabilirsiniz ✨
 {randevu_link}
 
+Sevgilerimizle,
 Bamboo Beauty Lifes 🌿`,
     en: `Hello {ad} 🌸
 
@@ -153,6 +160,7 @@ We'd love to welcome you back after yesterday's cancelled appointment 💚
 To choose a day and time that suits you, simply reply to this message or book online ✨
 {randevu_link}
 
+Warm regards,
 Bamboo Beauty Lifes 🌿`,
     ru: `Здравствуйте, {ad} 🌸
 
@@ -161,6 +169,7 @@ Bamboo Beauty Lifes 🌿`,
 Чтобы выбрать удобные день и время, просто ответьте на это сообщение или запишитесь онлайн ✨
 {randevu_link}
 
+С теплом,
 Bamboo Beauty Lifes 🌿`,
   },
   online_confirmed: {
@@ -174,6 +183,7 @@ Online randevu talebiniz onaylandı ✨
 
 Sizi bekliyoruz 💚 Bir değişiklik gerekirse bu mesaja yazmanız yeterli.
 
+Sevgilerimizle,
 Bamboo Beauty Lifes 🌿`,
     en: `Hello {ad} 🌸
 
@@ -185,6 +195,7 @@ Your online booking has been confirmed ✨
 
 We look forward to welcoming you 💚 If anything changes, simply reply to this message.
 
+Warm regards,
 Bamboo Beauty Lifes 🌿`,
     ru: `Здравствуйте, {ad} 🌸
 
@@ -196,6 +207,7 @@ Bamboo Beauty Lifes 🌿`,
 
 Ждём вас 💚 Если планы изменятся, просто ответьте на это сообщение.
 
+С теплом,
 Bamboo Beauty Lifes 🌿`,
   },
   reminder: {
@@ -208,7 +220,7 @@ Bamboo Beauty Lifes 🌿`,
 
 Bir değişiklik gerekirse bu mesaja yazmanız yeterli; size en uygun saati birlikte ayarlarız 💚
 
-Görüşmek üzere,
+Sevgilerimizle,
 Bamboo Beauty Lifes 🌿`,
     en: `Hello {ad} 🌸
 
@@ -219,7 +231,7 @@ We'd like to remind you of your appointment on {tarih} at {saat} ✨
 
 If anything changes, simply reply to this message and we'll find the best time for you together 💚
 
-See you soon,
+Warm regards,
 Bamboo Beauty Lifes 🌿`,
     ru: `Здравствуйте, {ad} 🌸
 
@@ -230,7 +242,7 @@ Bamboo Beauty Lifes 🌿`,
 
 Если планы изменятся, просто ответьте на это сообщение — мы вместе подберём удобное время 💚
 
-До встречи,
+С теплом,
 Bamboo Beauty Lifes 🌿`,
   },
   thanks: {
