@@ -1,7 +1,7 @@
 /* Mesaj şablonları: değişken doldurma, dil seçimi, WhatsApp tıkla-gönder bağlantısı. */
 import { fmtDate, fmtTime } from "@/lib/format";
 
-export type MsgKind = "reminder" | "thanks" | "birthday" | "winback" | "online_confirmed" | "created" | "cancelled" | "rebook";
+export type MsgKind = "reminder" | "thanks" | "birthday" | "winback" | "online_confirmed" | "created" | "cancelled" | "rebook" | "rescheduled";
 export type MsgLocale = "tr" | "en" | "ru";
 /** Günlük listeler (Sohbetler sayfası) */
 export const KINDS: { key: MsgKind; label: string; hint: string }[] = [
@@ -14,6 +14,7 @@ export const KINDS: { key: MsgKind; label: string; hint: string }[] = [
 export const EVENT_KINDS: { key: MsgKind; label: string; hint: string }[] = [
   { key: "created", label: "Randevu oluşturuldu", hint: "Salonda randevu oluşturulunca müşteriye gider" },
   { key: "online_confirmed", label: "Online randevu onayı", hint: "Online talep onaylanınca müşteriye hemen gider" },
+  { key: "rescheduled", label: "Randevu saati değişti", hint: "Randevunun günü/saati değişince müşteriye gider" },
   { key: "cancelled", label: "Randevu iptali", hint: "Randevu iptal edilince müşteriye gider" },
   { key: "rebook", label: "İptal sonrası davet", hint: "İptalden 1 gün sonra yeniden randevu daveti" },
 ];
