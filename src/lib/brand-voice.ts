@@ -197,7 +197,7 @@ Bamboo Beauty Lifes 🌿`,
   rescheduled: {
     tr: `Merhaba {ad} 🌸
 
-Randevunuz yeni bir saate alındı ✨
+Randevunuz güncellendi ✨
 
 • {tarih}, saat {saat}
 • {hizmetler}
@@ -209,7 +209,7 @@ Sevgilerimizle,
 Bamboo Beauty Lifes 🌿`,
     en: `Hello {ad} 🌸
 
-Your appointment has been moved to a new time ✨
+Your appointment has been updated ✨
 
 • {tarih} at {saat}
 • {hizmetler}
@@ -221,7 +221,7 @@ Warm regards,
 Bamboo Beauty Lifes 🌿`,
     ru: `Здравствуйте, {ad} 🌸
 
-Ваша запись перенесена на новое время ✨
+Ваша запись обновлена ✨
 
 • {tarih}, в {saat}
 • {hizmetler}
