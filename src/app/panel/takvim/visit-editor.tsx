@@ -83,16 +83,16 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
       const dr = props.draft ?? { date: todayIso(), staffId: staff[0]?.id ?? null, time: "10:00" };
       const svc = dr.serviceId ? services.find((x) => x.id === dr.serviceId) : undefined;
       const ov = svc && dr.staffId ? props.overrides?.[`${dr.staffId}:${svc.id}`] : undefined;
-      const blank = { ok: true as const, visit: { id: "", date: dr.date, status: "confirmed" as VisitStatus, source: "salon", notes: "", color: "", isAnonymous: false, remindOffsets: [1440], remindConfirm: true, reviewRequest: "auto", promoCode: "", createdAt: new Date().toISOString() },
+      const blank = { ok: true as const, visit: { id: "", date: dr.date, status: "confirmed" as VisitStatus, source: "salon", notes: "", color: "", isAnonymous: false, remindOffsets: [1440, 60], remindConfirm: true, reviewRequest: "auto", promoCode: "", createdAt: new Date().toISOString() },
         customer: null, items: [], history: [], messages: [], files: [], audit: [], sale: null, products: [], forms: [] } as unknown as Detail;
       setD(blank);
       if (!resetForm) return;
       const fp = svc ? flexPrice(Number(ov?.p ?? svc.price), props.priceRules, { serviceId: svc.id, staffId: dr.staffId, date: dr.date, time: dr.time }) : null;
       const ls: Line[] = [{ key: k(), serviceId: svc?.id ?? null, serviceName: svc?.name_tr ?? "", staffId: dr.staffId, time: dr.time,
         duration: String(svc ? (ov?.d ?? svc.duration_min) + (svc.buffer_min || 0) : 60), price: String(fp ? fp.price : 0), discPct: "0", discAmt: "0", auto: fp ? String(fp.price) : undefined, rule: fp?.rule ?? null }];
-      setDate(dr.date); setStatus("confirmed"); setNotes(""); setColor(""); setAnon(false); setRemind([1440]); setRemindConfirm(true); setReview("auto"); setPromo("");
+      setDate(dr.date); setStatus("confirmed"); setNotes(""); setColor(""); setAnon(false); setRemind([1440, 60]); setRemindConfirm(true); setReview("auto"); setPromo("");
       setCustomer(dr.customer ?? null); setBrk(0); setLines(ls);
-      setInitialSnap(snapOf({ date: dr.date, status: "confirmed", notes: "", color: "", anon: false, remind: [1440], remindConfirm: true, review: "auto", promo: "", brk: 0, customerId: dr.customer?.id ?? null, newName: "", lines: ls }));
+      setInitialSnap(snapOf({ date: dr.date, status: "confirmed", notes: "", color: "", anon: false, remind: [1440, 60], remindConfirm: true, review: "auto", promo: "", brk: 0, customerId: dr.customer?.id ?? null, newName: "", lines: ls }));
       setRepeatDate(addDays(dr.date, 7)); setNewFiles([]); setDelFiles(new Set());
       return;
     }
