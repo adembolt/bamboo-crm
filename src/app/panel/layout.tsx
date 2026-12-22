@@ -4,6 +4,7 @@ import { BambooLogo } from "@/components/logo";
 import { UpdateBanner } from "@/components/update-banner";
 import { Nav } from "@/components/nav";
 import { RefreshButton } from "@/components/refresh-button";
+import { SeasonalDecor, SeasonalToggle } from "@/components/seasonal";
 import { SideRail } from "@/components/side-rail";
 import { MobileShell } from "@/components/mobile-shell";
 import { logout } from "@/app/login/actions";
@@ -24,6 +25,7 @@ export default async function PanelLayout({ children }: LayoutProps<"/panel">) {
         <span className="opacity-70 whitespace-nowrap">— MARMARİS</span>
       </Link>
       <div className="ml-auto flex items-center gap-3">
+        <SeasonalToggle />
         <RefreshButton compact />
         <LangSwitch className="dk-lang" />
         <a href="/sifre-yenile" className="text-[12px] opacity-75 hover:opacity-100 hover:underline whitespace-nowrap">{t("Şifre değiştir")}</a>
@@ -50,6 +52,7 @@ export default async function PanelLayout({ children }: LayoutProps<"/panel">) {
       </>} />
       <main className="flex-1 min-w-0 px-3 py-3 pb-28 md:px-3 md:py-3 md:pb-3"><UpdateBanner />{children}</main>
     </div>
+    <SeasonalDecor />
     </LangProvider>
   );
 }
