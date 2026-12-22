@@ -62,3 +62,16 @@ export async function sendPasswordReset(email: string) {
   const { error } = await admin.auth.resetPasswordForEmail(email, { redirectTo: `${origin}/auth/recover` });
   return error ? { ok: false as const, error: error.message } : { ok: true as const };
 }
+
+/** Sahip, bir kullanıcının şifresini kendisi belirler (yerel kurulumda e-posta gitmediği için) */
+export async function setUserPassword(id: string, password: string) {
+  const s = await requireManager();
+  if (s.profile?.role !== "owner") return { ok: false as const, error: "Sadece işletme sahibi şifre belirleyebilir." };
+  if (id === s.user.id) return { ok: false as const, error: "Kendi şifrenizi “Şifre değiştir”den değiştirin." };
+  if (password.length < 8) return { ok: false as const, error: "Şifre en az 8 karakter olmalı." };
+  const admin = createAdminClient();
+  const { data: target } = await admin.from("profiles").select("role").eq("id", id).single();
+  if (!target || target.role === "owner") return { ok: false as const, error: "Bu kullanıcının şifresi değiştirilemez." };
+  const { error } = await admin.auth.admin.updateUserById(id, { password, email_confirm: true });
+  return error ? { ok: false as const, error: error.message } : { ok: true as const };
+}

@@ -2,9 +2,11 @@
 import { awardReferral } from "@/lib/referral";
 import { revalidatePath } from "next/cache";
 import { requireOps, requireManager } from "@/lib/auth";
+import { createAdminClient } from "@/lib/supabase/server";
+import { insertProductLines } from "@/lib/product-lines";
 import type { PayMethod } from "@/lib/database.types";
 import { loadKasaDay, type DayVisit } from "@/lib/queries/kasa";
-import { addProductLines, restockSale, type ProductLine } from "@/app/panel/urunler/actions";
+import { restockSale, type ProductLine } from "@/app/panel/urunler/actions";
 import { getT } from "@/lib/i18n/server";
 
 export type CloseVisitInput = {
@@ -19,10 +21,19 @@ export type CloseVisitInput = {
 
 /** Ziyareti kapatır: satış + kalemler + ödemeler oluşturur, ziyareti 'completed' yapar. */
 export async function closeVisit(input: CloseVisitInput) {
-  const { supabase, user } = await requireOps();
+  const { supabase: userDb, user, staffId } = await requireOps();
   const t = await getT();
-  const { data: visit } = await supabase.from("visits").select("id, customer_id, visit_date, status").eq("id", input.visitId).single();
+  const { data: visit } = await userDb.from("visits").select("id, customer_id, visit_date, status").eq("id", input.visitId).single();
   if (!visit) return { ok: false as const, error: t("Ziyaret bulunamadı.") };
+  // Personel (kiracı) yalnız tamamen kendisine ait randevunun ödemesini nakit/kart/havale ile alır
+  if (staffId) {
+    const { count } = await createAdminClient().from("visit_items").select("id", { count: "exact", head: true }).eq("visit_id", visit.id).neq("staff_id", staffId).neq("status", "cancelled");
+    if (count) return { ok: false as const, error: t("Bu randevuda başka personelin hizmeti de var; ödemeyi salon alır.") };
+    if (input.payments.some((p) => Number(p.amount) > 0 && !["cash", "card", "transfer"].includes(p.method)) || Object.keys(input.packageUse ?? {}).length)
+      return { ok: false as const, error: t("Paket, hediye çeki, puan ve bakiye ile ödemeyi salon alır.") };
+    for (const l of input.products ?? []) l.staffId = staffId;
+  }
+  const supabase = staffId ? createAdminClient() : userDb;
   const { data: existing } = await supabase.from("sales").select("id").eq("visit_id", visit.id).maybeSingle();
   if (existing) return { ok: false as const, error: t("Bu ziyaret zaten kapatılmış.") };
 
@@ -83,7 +94,7 @@ export async function closeVisit(input: CloseVisitInput) {
   // İndirimi kalemlere oransal dağıt (hak ediş net tutar üzerinden)
   const factor = svcSubtotal > 0 ? (svcSubtotal - discount) / svcSubtotal : 1;
   if (lines.length) await supabase.from("sale_items").insert(lines.map((l) => ({ ...l, sale_id: sale.id, total: Math.round(l.total * factor * 100) / 100 })));
-  if (prodLines.length) await addProductLines(sale.id, prodLines);
+  if (prodLines.length) await insertProductLines(supabase, user.id, sale.id, prodLines);
   const pays = input.payments.filter((p) => Number(p.amount) > 0).map((p) => ({ sale_id: sale.id, method: p.method, amount: Number(p.amount), ref: String(p.ref ?? "").trim().toUpperCase() }));
   if (pays.length) await supabase.from("sale_payments").insert(pays);
   // Paket seans düşümü

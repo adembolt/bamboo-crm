@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { requireSession } from "@/lib/auth";
+import { requireSession, staffAllowedPath } from "@/lib/auth";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { BambooLogo } from "@/components/logo";
 import { UpdateBanner } from "@/components/update-banner";
 import { Nav } from "@/components/nav";
@@ -14,6 +16,8 @@ import { getLang, getT } from "@/lib/i18n/server";
 
 export default async function PanelLayout({ children }: LayoutProps<"/panel">) {
   const { user, profile } = await requireSession();
+  const isStaff = profile?.role === "staff";
+  if (isStaff && !staffAllowedPath((await headers()).get("x-bamboo-path") ?? "")) redirect("/panel/takvim");
   const lang = await getLang(), t = await getT();
   return (
     <LangProvider lang={lang}>
@@ -38,11 +42,11 @@ export default async function PanelLayout({ children }: LayoutProps<"/panel">) {
     </header>
     <div className="panel-scroll flex-1 flex flex-col md:flex-row min-h-0">
       <SideRail>
-        <Nav />
+        <Nav staffMode={isStaff} />
       </SideRail>
       <MobileShell drawer={<>
         <RefreshButton />
-        <Nav vertical />
+        <Nav vertical staffMode={isStaff} />
         <form action={logout} className="grid gap-2 border-t border-line pt-3 px-1">
           <div className="text-xs text-muted truncate">{profile?.full_name || user.email}</div>
           <LangSwitch />
