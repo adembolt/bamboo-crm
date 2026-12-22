@@ -377,8 +377,8 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
               </div>
             )}
             {hist && !anon && (
-              <button type="button" className="text-sm text-green font-semibold hover:underline justify-self-start" onClick={() => setPanel(panel === "history" ? "" : "history")}>
-                {panel === "history" ? "▾" : "▸"} {t("Kayıt geçmişi ({n})", { n: hist.rows.length })}
+              <button type="button" className="text-sm text-green font-semibold hover:underline justify-self-start" onClick={() => setPanel("history")}>
+                🕘 {t("Kayıt geçmişi ({n})", { n: hist.rows.length })}
               </button>
             )}
             {c && !anon && customer?.id === c.id && (
@@ -404,26 +404,34 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
         </div>
 
         {panel === "history" && hist && (
-          <div className="rounded-xl border border-line grid text-sm">
-            <div className="flex flex-wrap gap-x-5 gap-y-1 px-3 py-2 bg-sunk/60 rounded-t-xl text-[13px]">
-              <span>{t("Gelinen ziyaret")}: <b>{hist.summary.visits}</b></span>
-              <span>{t("Toplam ödenen")}: <b className="num">{money(hist.summary.paid)}</b></span>
-              {hist.summary.last && <span>{t("Son ziyaret")}: <b>{fmtDate(hist.summary.last)}</b></span>}
-              {hist.summary.noShow > 0 && <span className="text-bad">{t("Gelmedi")}: <b>{hist.summary.noShow}</b></span>}
-              {hist.summary.cancelled > 0 && <span className="text-muted">{t("İptal")}: <b>{hist.summary.cancelled}</b></span>}
+          <div className="fixed inset-0 z-50 bg-black/30 grid place-items-center p-3" onClick={(e) => { e.stopPropagation(); setPanel(""); }} role="dialog" aria-modal aria-label={t("Kayıt geçmişi")}>
+            <div className="w-full max-w-2xl rounded-2xl bg-surface shadow-xl grid gap-3 p-4" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center gap-3">
+                <h3 className="font-bold text-lg flex-1 min-w-0 truncate">{t("Kayıt geçmişi")} · {customer ? `${customer.first_name} ${customer.last_name}`.trim() : ""}</h3>
+                <button type="button" className="btn ghost sm" aria-label={t("Kapat")} onClick={() => setPanel("")}>✕</button>
+              </div>
+            <div className="rounded-xl border border-line grid text-sm">
+              <div className="flex flex-wrap gap-x-5 gap-y-1 px-3 py-2 bg-sunk/60 rounded-t-xl text-[13px]">
+                <span>{t("Gelinen ziyaret")}: <b>{hist.summary.visits}</b></span>
+                <span>{t("Toplam ödenen")}: <b className="num">{money(hist.summary.paid)}</b></span>
+                {hist.summary.last && <span>{t("Son ziyaret")}: <b>{fmtDate(hist.summary.last)}</b></span>}
+                {hist.summary.noShow > 0 && <span className="text-bad">{t("Gelmedi")}: <b>{hist.summary.noShow}</b></span>}
+                {hist.summary.cancelled > 0 && <span className="text-muted">{t("İptal")}: <b>{hist.summary.cancelled}</b></span>}
+              </div>
+              <div className="max-h-[65vh] overflow-y-auto divide-y divide-line">
+                {!hist.rows.length && <p className="text-muted px-3 py-2">{t("Önceki randevu yok.")}</p>}
+                {hist.rows.map((h) => (
+                  <div key={h.id} className="grid grid-cols-[92px_1fr_auto] gap-3 px-3 py-2 items-start">
+                    <span className="num text-muted leading-tight">{fmtDate(h.date)}<br /><span className="text-[11px]">{h.time}</span></span>
+                    <span className="min-w-0">
+                      <span className="block">{h.services.join(", ") || "—"}</span>
+                      <span className="text-[11px] text-muted">{h.staff || "—"} · <span className={h.status === "no_show" || h.status === "cancelled" ? "text-bad" : h.status === "completed" ? "text-good" : ""}>{t(ST[h.status] ?? h.status)}</span></span>
+                    </span>
+                    <span className="text-right leading-tight"><span className="num">{money(h.total)}</span>{h.paid > 0 && <><br /><span className="text-[11px] text-good num">{t("Ödendi")} {money(h.paid)}</span></>}</span>
+                  </div>
+                ))}
+              </div>
             </div>
-            <div className="max-h-72 overflow-y-auto divide-y divide-line">
-              {!hist.rows.length && <p className="text-muted px-3 py-2">{t("Önceki randevu yok.")}</p>}
-              {hist.rows.map((h) => (
-                <a key={h.id} href={`/panel/takvim?d=${h.date}`} className="grid grid-cols-[92px_1fr_auto] gap-3 px-3 py-2 hover:bg-sunk items-start">
-                  <span className="num text-muted leading-tight">{fmtDate(h.date)}<br /><span className="text-[11px]">{h.time}</span></span>
-                  <span className="min-w-0">
-                    <span className="block">{h.services.join(", ") || "—"}</span>
-                    <span className="text-[11px] text-muted">{h.staff || "—"} · <span className={h.status === "no_show" || h.status === "cancelled" ? "text-bad" : h.status === "completed" ? "text-good" : ""}>{t(ST[h.status] ?? h.status)}</span></span>
-                  </span>
-                  <span className="text-right leading-tight"><span className="num">{money(h.total)}</span>{h.paid > 0 && <><br /><span className="text-[11px] text-good num">{t("Ödendi")} {money(h.paid)}</span></>}</span>
-                </a>
-              ))}
             </div>
           </div>
         )}
