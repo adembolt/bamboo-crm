@@ -16,7 +16,7 @@ import { normalizePhone } from "@/lib/format";
 
 const PUBLIC = process.env.PUBLIC_BASE_URL || "https://www.bamboobeautylifes.com";
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
-// Kayıttan sonra 1 dk düzenleme payı; zamanlayıcı 20 sn'de bir, köprü 10 sn'de bir → mesaj en geç ~1,5 dk içinde gider
+// Kayıttan sonra 1 dk düzenleme payı; zamanlayıcı 20 sn'de bir. Gönderimde her mesaj arası en az 1,5 dk (bridge route)
 const EDIT_GRACE = MIN;
 type Db = ReturnType<typeof createAdminClient>;
 type Cust = { id: string; first_name: string | null; last_name: string | null; phone: string | null; locale: string | null; nationality: string | null; is_blocked: boolean | null; gender?: string | null; birth_date?: string | null };

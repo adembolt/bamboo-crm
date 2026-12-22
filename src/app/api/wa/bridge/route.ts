@@ -23,7 +23,9 @@ function sameHash(a: string, b: string) {
 const MAX_AGE_MS = 12 * 3600_000;   // 12 saatten eski kuyruk mesajı gönderilmez (eski birikmiş mesaj patlaması olmasın)
 type Db = ReturnType<typeof createAdminClient>;
 
-/** Gönderim açıksa en fazla 5 bekleyen mesajı "sending" yapıp köprüye verir */
+const GAP_MIN = 90_000;              // iki WhatsApp mesajı arasında en az 1,5 dk
+
+/** Gönderim açıksa sıradaki tek mesajı "sending" yapıp köprüye verir (aralık kuralına uyarak) */
 async function claimOutbox(db: Db) {
   const { data: br } = await db.from("wa_bridge").select("send_enabled").eq("id", 1).maybeSingle();
   if (!br?.send_enabled) return json({ enabled: false, messages: [] });
@@ -34,20 +36,19 @@ async function claimOutbox(db: Db) {
   await db.from("wa_outbox").update({ status: "cancelled", error: "süresi geçti (3 gün)" }).eq("status", "queued").lt("created_at", new Date(Date.now() - 3 * 24 * 3600_000).toISOString()).like("kind", "holiday_%");
   // Yarıda kalmış (köprü çöktü) gönderimler tekrar denenmez: çift mesaj riskine karşı "failed"
   await db.from("wa_outbox").update({ status: "failed", error: "gönderim yarıda kaldı" }).eq("status", "sending").lt("created_at", new Date(Date.now() - 15 * 60_000).toISOString()).not("kind", "like", "holiday_%");
-  const { data: q0 } = await db.from("wa_outbox").select("id, to_phone, body").eq("status", "queued").not("kind", "like", "holiday_%").order("created_at").limit(5);
-  const q = [...(q0 ?? [])];
-  // Toplu tebrik: yalnız 10:00–20:00 arası, 1,5–2,5 dakikada bir (insan gibi düzensiz aralık; numara engellenmesin)
+  // Numara engellenmesin: HER mesaj (randevu, bildirim, toplu tebrik) arasında en az 1,5 dk boşluk.
+  // Randevu mesajları sıranın önüne geçer; toplu tebrikler kaldığı yerden 1,5–2 dk arayla devam eder.
+  const { data: last } = await db.from("wa_outbox").select("sent_at").not("sent_at", "is", null).order("sent_at", { ascending: false }).limit(1);
+  const since = Date.now() - (last?.[0]?.sent_at ? new Date(last[0].sent_at).getTime() : 0);
+  if (since < GAP_MIN) return json({ enabled: true, messages: [] });
+  let { data: q } = await db.from("wa_outbox").select("id, to_phone, body").eq("status", "queued").not("kind", "like", "holiday_%").order("created_at").limit(1);
+  // Toplu tebrik: yalnız 10:00–20:00 arası, 1,5–2 dk düzensiz aralıkla (insan gibi)
   const hr = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/Istanbul" }).format(new Date()));
-  if (q.length < 5 && hr >= 10 && hr < 20) {
-    const { data: last } = await db.from("wa_outbox").select("sent_at").like("kind", "holiday_%").not("sent_at", "is", null).order("sent_at", { ascending: false }).limit(1);
-    const lastAt = last?.[0]?.sent_at ? new Date(last[0].sent_at).getTime() : 0;
-    if (Date.now() - lastAt > 90_000 + Math.random() * 60_000) {
-      const { data: h } = await db.from("wa_outbox").select("id, to_phone, body").eq("status", "queued").like("kind", "holiday_%").order("created_at").limit(1);
-      q.push(...(h ?? []));
-    }
+  if (!q?.length && hr >= 10 && hr < 20 && since > GAP_MIN + Math.random() * 30_000) {
+    ({ data: q } = await db.from("wa_outbox").select("id, to_phone, body").eq("status", "queued").like("kind", "holiday_%").order("created_at").limit(1));
   }
   const out: { id: string; to: string; body: string }[] = [];
-  for (const m of q) {
+  for (const m of q ?? []) {
     const { data: got } = await db.from("wa_outbox").update({ status: "sending" }).eq("id", m.id).eq("status", "queued").select("id");
     if (got?.length) out.push({ id: m.id, to: m.to_phone, body: m.body });
   }
