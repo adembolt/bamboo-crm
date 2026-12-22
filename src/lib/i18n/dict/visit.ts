@@ -184,5 +184,9 @@ const d: Record<string, [string, string]> = {
   "Yeni müşteri ekle": ["Add new client", "Добавить нового клиента"],
   "Kayıtlı müşteri ara": ["Search existing clients", "Искать среди клиентов"],
   "Müşteriden “geliyorum” onayı istenir": ["The client is asked to confirm attendance", "Клиента попросят подтвердить визит"],
+  "Kayıt geçmişi ({n})": ["Appointment history ({n})", "История записей ({n})"],
+  "Gelinen ziyaret": ["Visits", "Визитов"],
+  "Toplam ödenen": ["Total paid", "Всего оплачено"],
+  "Son ziyaret": ["Last visit", "Последний визит"],
 };
 export default d;

@@ -350,3 +350,40 @@ export async function searchAppointments(q: string) {
       time: its[0] ? HHMM(its[0].starts_at) : "", services: its.map((i) => i.service_name).join(", "), staff: [...new Set(its.map((i) => i.staff?.full_name?.split(" ")[0]).filter(Boolean))].join(", ") };
   });
 }
+
+/** Müşterinin kayıt geçmişi (randevu penceresinde müşteri adının altında, DIKIDI "История записей" gibi) */
+export async function getCustomerHistory(customerId: string, excludeVisitId?: string | null) {
+  const { supabase } = await requireOps();
+  if (!/^[0-9a-f-]{36}$/.test(customerId)) return { ok: false as const };
+  const [{ data: vs }, { data: sales }] = await Promise.all([
+    supabase.from("visits")
+      .select("id, visit_date, status, items:visit_items(service_name, starts_at, price, discount, status, staff:staff!visit_items_staff_id_fkey(full_name))")
+      .eq("customer_id", customerId).order("visit_date", { ascending: false }).limit(60),
+    supabase.from("sales").select("visit_id, visit_ref, total").eq("customer_id", customerId),
+  ]);
+  const paid = new Map<string, number>();
+  for (const s of sales ?? []) { const k = s.visit_id ?? s.visit_ref; if (k) paid.set(k, (paid.get(k) ?? 0) + Number(s.total)); }
+  const rows = (vs ?? []).filter((v) => v.id !== excludeVisitId).map((v) => {
+    const items = [...(v.items ?? [])].sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+    return {
+      id: v.id, date: v.visit_date, status: v.status as VisitStatus,
+      time: items[0] ? HHMM(items[0].starts_at) : "",
+      services: items.filter((i) => i.status !== "cancelled").map((i) => i.service_name),
+      staff: [...new Set(items.map((i) => i.staff?.full_name).filter(Boolean))].join(", "),
+      total: items.filter((i) => i.status !== "cancelled").reduce((s, i) => s + Number(i.price) - Number(i.discount), 0),
+      paid: paid.get(v.id) ?? 0,
+    };
+  });
+  const done = rows.filter((r) => r.status === "completed");
+  return {
+    ok: true as const,
+    rows,
+    summary: {
+      visits: done.length,
+      paid: rows.reduce((s, r) => s + r.paid, 0),
+      noShow: rows.filter((r) => r.status === "no_show").length,
+      cancelled: rows.filter((r) => r.status === "cancelled").length,
+      last: done[0]?.date ?? null,
+    },
+  };
+}
