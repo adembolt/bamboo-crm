@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { XmasTree } from "@/components/xmas-tree";
 import { NewApptButton } from "./new-appt-button";
 import { BambooLogo } from "@/components/logo";
 import { PRICE_RULE_COLUMNS, type PriceRule } from "@/lib/flex-price";
@@ -119,6 +120,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/panel/t
               <div className="font-display text-xl font-bold text-green">Bamboo Beauty Lifes</div>
               <div className="text-sm text-muted mt-1">Beauty &amp; Wellness · Marmaris</div>
             </div>
+            <XmasTree />
           </section>
         </>}>
         <DayCalendar

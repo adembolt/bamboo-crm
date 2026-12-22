@@ -147,3 +147,12 @@ html[data-yilbasi] .dk-top { background: linear-gradient(90deg, #1b2433 0%, #1d2
 @media print { .yilbasi-decor { display: none !important; } }
 @media (max-width: 767px) { .yilbasi-lights { display: none; } }
 html[data-yilbasi] .dk-top a[aria-label*="Bamboo"]::after { content: "🎄"; margin-left: 6px; font-size: 15px; }
+.xmas-tree { display: none; }
+html[data-yilbasi] .xmas-tree { display: grid; place-items: center; gap: 2px; padding-top: 6px; }
+.xmas-tree .xt-light { animation: xt-twinkle 2s ease-in-out infinite; filter: drop-shadow(0 0 3px currentColor); }
+@keyframes xt-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+.xmas-tree .xt-star { transform-origin: 110px 36px; animation: xt-star 2.6s ease-in-out infinite; }
+@keyframes xt-star { 0%, 100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.12) rotate(6deg); } }
+.xmas-tree .xt-glow { transform-origin: 110px 36px; animation: xt-glow 2.6s ease-in-out infinite; }
+@keyframes xt-glow { 0%, 100% { opacity: .55; transform: scale(.9); } 50% { opacity: 1; transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .xmas-tree * { animation: none !important; } }
