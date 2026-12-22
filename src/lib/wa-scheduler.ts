@@ -16,6 +16,8 @@ import { normalizePhone } from "@/lib/format";
 
 const PUBLIC = process.env.PUBLIC_BASE_URL || "https://www.bamboobeautylifes.com";
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
+// Kayıttan sonra 1 dk düzenleme payı; zamanlayıcı 20 sn'de bir, köprü 10 sn'de bir → mesaj en geç ~1,5 dk içinde gider
+const EDIT_GRACE = MIN;
 type Db = ReturnType<typeof createAdminClient>;
 type Cust = { id: string; first_name: string | null; last_name: string | null; phone: string | null; locale: string | null; nationality: string | null; is_blocked: boolean | null; gender?: string | null; birth_date?: string | null };
 type Item = { starts_at: string; ends_at: string | null; status: string; service_name: string; service: { name_en: string | null; name_ru: string | null } | null; staff: { full_name: string } | null };
@@ -56,7 +58,7 @@ let running = false;
 
 /** Kuyruk alınırken en fazla dakikada bir çalışır */
 export async function runScheduler(db: Db, force = false) {
-  if (running || (!force && Date.now() - lastRun < MIN)) return { skipped: true };
+  if (running || (!force && Date.now() - lastRun < 20_000)) return { skipped: true };
   running = true; lastRun = Date.now();
   try { return await run(db); } finally { running = false; }
 }
@@ -128,12 +130,12 @@ async function run(db: Db) {
     const created = new Date(v.created_at).getTime(), updated = new Date(v.updated_at).getTime();
 
     if (v.status === "confirmed" && active.length) {
-      // Randevu oluşturuldu (online gelenler hariç; içe aktarılanlar hariç; 2 dk düzenleme payı)
-      if (v.source !== "online" && !v.import_ref && created >= since && t - created >= 2 * MIN && t - created < 6 * HOUR && start > t)
+      // Randevu oluşturuldu (online gelenler hariç; içe aktarılanlar hariç; 1 dk düzenleme payı)
+      if (v.source !== "online" && !v.import_ref && created >= since && t - created >= EDIT_GRACE && t - created < 6 * HOUR && start > t)
         add(`created:${v.id}`, "created", c, v.id, fieldsFor(active), new Date(start).toISOString());
-      // Saat değişti: daha önce bildirilen saatten farklıysa (2 dk düzenleme payı)
+      // Saat değişti: daha önce bildirilen saatten farklıysa (1 dk düzenleme payı)
       const prev = notified.get(v.id);
-      if (prev && new Date(prev).getTime() !== start && start > t && updated >= since && t - updated >= 2 * MIN)
+      if (prev && new Date(prev).getTime() !== start && start > t && updated >= since && t - updated >= EDIT_GRACE)
         add(`rescheduled:${v.id}:${start}`, "rescheduled", c, v.id, fieldsFor(active), new Date(start).toISOString());
       // Hatırlatmalar
       for (const off of v.remind_offsets ?? []) {
