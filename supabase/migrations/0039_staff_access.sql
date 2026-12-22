@@ -59,7 +59,8 @@ create policy vitems_staff_delete on public.visit_items for delete using (staff_
 
 -- Müşteriler
 drop policy if exists customers_staff_read on public.customers;
-create policy customers_staff_read on public.customers for select using (public.staff_customer(id) or (public.my_staff_id() is not null and created_by = auth.uid()));
+-- Adem'in kararı: personel salonun tüm müşterilerini görebilir (düzenleme yalnız kendi müşterilerinde)
+create policy customers_staff_read on public.customers for select using (public.my_staff_id() is not null);
 drop policy if exists customers_staff_insert on public.customers;
 create policy customers_staff_insert on public.customers for insert with check (public.my_staff_id() is not null and created_by = auth.uid());
 drop policy if exists customers_staff_update on public.customers;

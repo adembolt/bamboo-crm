@@ -106,7 +106,7 @@ function bestHref(path: string) {
 /* Personel girişi (ör. kiracı): yalnız kendi takvimi, müşterileri ve kazancı */
 const STAFF_NAV: Item[] = [
   { key: "randevular", href: "/panel/takvim", label: "Randevular", icon: "▦" },
-  { key: "musteriler", href: "/panel/musteriler", label: "Müşterilerim", icon: "☺" },
+  { key: "musteriler", href: "/panel/musteriler", label: "Müşteriler", icon: "☺" },
   { key: "kazanc", href: "/panel/kazancim", label: "Kazancım", icon: "₺" },
 ];
 

@@ -11,7 +11,7 @@ const ROLE: Record<AppRole, [string, string]> = {
   owner: ["Sahip", "Her şey, kullanıcı ve yönetici atama"],
   manager: ["Yönetici", "Her şey: ayarlar, personel, maaş, raporlar"],
   reception: ["Resepsiyon", "Randevu, müşteri, kasa; ayar ve maaş yok"],
-  staff: ["Personel", "Yalnız kendi randevuları, müşterileri ve kazancı; ekler ve düzenler"],
+  staff: ["Personel", "Kendi randevuları ve kazancı; tüm müşteri listesini görür"],
 };
 
 export function UsersUI({ rows, staff, isOwner }: { rows: UserRow[]; staff: { id: string; full_name: string }[]; isOwner: boolean }) {
