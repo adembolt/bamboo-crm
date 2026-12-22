@@ -1,14 +1,14 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 
-/* Yılbaşı süsü: 15 Aralık – 10 Ocak arası kendiliğinden açılır.
+/* Yılbaşı süsü: 15 Aralık – 31 Ocak arası kendiliğinden açılır.
    Kar taneleri ve ışık zinciri tıklamaları engellemez (pointer-events: none),
    yazı ve düğmelerin üstünü kapatmaz; ❄ düğmesiyle kapatılabilir. */
 const KEY = "bamboo-yilbasi-kapali";
 
 function inSeason(d = new Date()) {
   const m = d.getMonth() + 1, day = d.getDate();
-  return (m === 12 && day >= 15) || (m === 1 && day <= 10);
+  return (m === 12 && day >= 15) || (m === 1 && day <= 31);
 }
 
 export function SeasonalToggle() {
