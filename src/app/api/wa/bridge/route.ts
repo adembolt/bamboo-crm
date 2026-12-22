@@ -36,12 +36,12 @@ async function claimOutbox(db: Db) {
   await db.from("wa_outbox").update({ status: "failed", error: "gönderim yarıda kaldı" }).eq("status", "sending").lt("created_at", new Date(Date.now() - 15 * 60_000).toISOString()).not("kind", "like", "holiday_%");
   const { data: q0 } = await db.from("wa_outbox").select("id, to_phone, body").eq("status", "queued").not("kind", "like", "holiday_%").order("created_at").limit(5);
   const q = [...(q0 ?? [])];
-  // Toplu tebrik: yalnız 10:00–20:00 arası ve en fazla dakikada ~1 (numara engellenmesin)
+  // Toplu tebrik: yalnız 10:00–20:00 arası, 1,5–2,5 dakikada bir (insan gibi düzensiz aralık; numara engellenmesin)
   const hr = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/Istanbul" }).format(new Date()));
   if (q.length < 5 && hr >= 10 && hr < 20) {
     const { data: last } = await db.from("wa_outbox").select("sent_at").like("kind", "holiday_%").not("sent_at", "is", null).order("sent_at", { ascending: false }).limit(1);
     const lastAt = last?.[0]?.sent_at ? new Date(last[0].sent_at).getTime() : 0;
-    if (Date.now() - lastAt > 55_000) {
+    if (Date.now() - lastAt > 90_000 + Math.random() * 60_000) {
       const { data: h } = await db.from("wa_outbox").select("id, to_phone, body").eq("status", "queued").like("kind", "holiday_%").order("created_at").limit(1);
       q.push(...(h ?? []));
     }
