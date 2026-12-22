@@ -13,7 +13,7 @@ import { useT, useLang } from "@/lib/i18n/client";
 import { loadVisitForClose } from "@/app/panel/kasa/actions";
 import { CloseDialog } from "@/app/panel/kasa/close-dialog";
 import type { DayVisit } from "@/lib/queries/kasa";
-import { getVisitDetail, saveVisit, createVisit, deleteVisit, voidVisitSale, repeatVisit, checkPromo, addVisitFile, deleteVisitFile, staffDayItems, quickCustomer, type SaveLine } from "./visit-actions";
+import { getVisitDetail, saveVisit, createVisit, deleteVisit, voidVisitSale, repeatVisit, checkPromo, addVisitFile, deleteVisitFile, staffDayItems, quickCustomer, getCustomerHistory, type SaveLine } from "./visit-actions";
 import { DateGridPicker } from "@/components/date-grid-picker";
 import { flexPrice, ruleEffect, type PriceRule } from "@/lib/flex-price";
 
@@ -131,6 +131,17 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
 
   const snap = snapOf({ date, status, notes, color, anon, remind, remindConfirm, review, promo, brk, customerId: anon ? null : customer?.id ?? null, newName: newCust?.first_name ?? "", lines });
   const dirty = !!initialSnap && (snap !== initialSnap || newFiles.length > 0 || delFiles.size > 0);
+  // Seçilen müşterinin kayıt geçmişi (yeni randevuda da)
+  const [hist, setHist] = useState<Extract<Awaited<ReturnType<typeof getCustomerHistory>>, { ok: true }> | null>(null);
+  const histCustomerId = anon ? null : customer?.id ?? null;
+  useEffect(() => {
+    let alive = true;
+    const id = setTimeout(() => {
+      if (!histCustomerId) { if (alive) setHist(null); return; }
+      getCustomerHistory(histCustomerId, visitId).then((r) => { if (alive) setHist(r.ok ? r : null); });
+    }, 0);
+    return () => { alive = false; clearTimeout(id); };
+  }, [histCustomerId, visitId]);
   const tryClose = () => { if (dirty && !confirm(t("Kaydedilmemiş değişiklikler var. Kaydetmeden kapatılsın mı?"))) return; onClose(); };
   const sale = d?.sale ?? null;
   const locked = !canWrite || !!sale;
@@ -365,6 +376,11 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
                 {c && customer?.id === c.id && <a href={`/panel/musteriler/${c.id}`} target="_blank" rel="noreferrer" className="btn ghost sm" title={t("Müşteri kartı")}>i</a>}
               </div>
             )}
+            {hist && !anon && (
+              <button type="button" className="text-sm text-green font-semibold hover:underline justify-self-start" onClick={() => setPanel(panel === "history" ? "" : "history")}>
+                {panel === "history" ? "▾" : "▸"} {t("Kayıt geçmişi ({n})", { n: hist.rows.length })}
+              </button>
+            )}
             {c && !anon && customer?.id === c.id && (
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
                 {c.phone && <a className="hover:underline" href={`tel:${c.phone}`}>{c.phone}</a>}
@@ -372,7 +388,6 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
                 <span className={Number(c.balance) + extraBalance > 0 ? "text-good font-semibold" : ""}>{t("Bakiye {sum}", { sum: money(Number(c.balance) + extraBalance) })}</span>
                 {canWrite && <button type="button" className="text-green font-semibold hover:underline" onClick={() => setTopUp(true)}>{t("+ Bakiye yükle")}</button>}
                 {c.loyalty_points > 0 && <span>★ {t("{n} puan", { n: c.loyalty_points })}</span>}
-                <button type="button" className="text-green font-semibold hover:underline" onClick={() => setPanel(panel === "history" ? "" : "history")}>{t("Randevu geçmişi ({n})", { n: d.history.length })}</button>
               </div>
             )}
             {c?.health_notes && !anon && <p className="text-xs rounded-lg bg-warn-bg px-2 py-1"><b>{t("Sağlık notu:")}</b> {c.health_notes}</p>}
@@ -388,16 +403,28 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
           </div>
         </div>
 
-        {panel === "history" && (
-          <div className="rounded-xl border border-line p-2 grid gap-1 max-h-56 overflow-y-auto text-sm">
-            {!d.history.length && <p className="text-muted px-1">{t("Önceki randevu yok.")}</p>}
-            {d.history.map((h) => (
-              <a key={h.id} href={`/panel/takvim?d=${h.date}`} className="grid grid-cols-[84px_1fr_auto] gap-2 px-1 py-1 rounded hover:bg-sunk">
-                <span className="num text-muted">{fmtDate(h.date)}</span>
-                <span className="truncate">{h.services}{h.staff ? <span className="text-muted"> · {h.staff}</span> : null} <span className={`text-[11px] ${h.status === "no_show" || h.status === "cancelled" ? "text-bad" : "text-muted"}`}>({ST[h.status as VisitStatus] ? t(ST[h.status as VisitStatus]) : h.status})</span></span>
-                <span className="num">{money(h.total)}</span>
-              </a>
-            ))}
+        {panel === "history" && hist && (
+          <div className="rounded-xl border border-line grid text-sm">
+            <div className="flex flex-wrap gap-x-5 gap-y-1 px-3 py-2 bg-sunk/60 rounded-t-xl text-[13px]">
+              <span>{t("Gelinen ziyaret")}: <b>{hist.summary.visits}</b></span>
+              <span>{t("Toplam ödenen")}: <b className="num">{money(hist.summary.paid)}</b></span>
+              {hist.summary.last && <span>{t("Son ziyaret")}: <b>{fmtDate(hist.summary.last)}</b></span>}
+              {hist.summary.noShow > 0 && <span className="text-bad">{t("Gelmedi")}: <b>{hist.summary.noShow}</b></span>}
+              {hist.summary.cancelled > 0 && <span className="text-muted">{t("İptal")}: <b>{hist.summary.cancelled}</b></span>}
+            </div>
+            <div className="max-h-72 overflow-y-auto divide-y divide-line">
+              {!hist.rows.length && <p className="text-muted px-3 py-2">{t("Önceki randevu yok.")}</p>}
+              {hist.rows.map((h) => (
+                <a key={h.id} href={`/panel/takvim?d=${h.date}`} className="grid grid-cols-[92px_1fr_auto] gap-3 px-3 py-2 hover:bg-sunk items-start">
+                  <span className="num text-muted leading-tight">{fmtDate(h.date)}<br /><span className="text-[11px]">{h.time}</span></span>
+                  <span className="min-w-0">
+                    <span className="block">{h.services.join(", ") || "—"}</span>
+                    <span className="text-[11px] text-muted">{h.staff || "—"} · <span className={h.status === "no_show" || h.status === "cancelled" ? "text-bad" : h.status === "completed" ? "text-good" : ""}>{t(ST[h.status] ?? h.status)}</span></span>
+                  </span>
+                  <span className="text-right leading-tight"><span className="num">{money(h.total)}</span>{h.paid > 0 && <><br /><span className="text-[11px] text-good num">{t("Ödendi")} {money(h.paid)}</span></>}</span>
+                </a>
+              ))}
+            </div>
           </div>
         )}
 
