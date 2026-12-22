@@ -8,7 +8,7 @@ import { runScheduler } from "@/lib/wa-scheduler";
    Kimlik: "Authorization: Bearer <kurulum kodu>" → sha256(kod) == wa_bridge.token_hash.
    Bu sürüm SADECE durum (heartbeat) alır ve logout/restart komutu döndürür; mesaj göndermez. */
 
-const MAX_BODY = 16 * 1024;
+const MAX_BODY = 64 * 1024;
 const STATES: WaState[] = ["starting", "qr", "connected", "reconnecting", "logged_out"];
 const TOKEN_RE = /^[A-Za-z0-9_-]{32,128}$/;
 
@@ -39,6 +39,9 @@ async function claimOutbox(db: Db) {
   await db.from("wa_outbox").update({ status: "failed", error: "gönderim yarıda kaldı" }).eq("status", "sending").lt("created_at", new Date(Date.now() - 15 * 60_000).toISOString()).not("kind", "like", "holiday_%");
   // Numara engellenmesin: HER mesaj arasında en az 30 sn boşluk. Randevu mesajları sıranın önüne geçer;
   // toplu tebrikler kaldığı yerden, önceki mesajdan 1,5–2 dk sonra devam eder.
+  // Elle yazılan sohbet cevapları (CRM WhatsApp sayfası) bekletilmez, sıranın en önüne geçer
+  const { data: manual } = await db.from("wa_outbox").select("id, to_phone, body").eq("status", "queued").eq("kind", "manual").order("created_at").limit(3);
+  if (manual?.length) return json({ enabled: true, messages: await claimRows(db, manual) });
   const { data: last } = await db.from("wa_outbox").select("sent_at").not("sent_at", "is", null).order("sent_at", { ascending: false }).limit(1);
   const since = Date.now() - (last?.[0]?.sent_at ? new Date(last[0].sent_at).getTime() : 0);
   if (since < GAP_MIN) return json({ enabled: true, messages: [] });
@@ -48,12 +51,39 @@ async function claimOutbox(db: Db) {
   if (!q?.length && hr >= 10 && hr < 20 && since > GAP_BULK + Math.random() * 30_000) {
     ({ data: q } = await db.from("wa_outbox").select("id, to_phone, body").eq("status", "queued").like("kind", "holiday_%").order("created_at").limit(1));
   }
+  return json({ enabled: true, messages: await claimRows(db, q ?? []) });
+}
+
+async function claimRows(db: Db, rows: { id: string; to_phone: string; body: string }[]) {
   const out: { id: string; to: string; body: string }[] = [];
-  for (const m of q ?? []) {
+  for (const m of rows) {
     const { data: got } = await db.from("wa_outbox").update({ status: "sending" }).eq("id", m.id).eq("status", "queued").select("id");
     if (got?.length) out.push({ id: m.id, to: m.to_phone, body: m.body });
   }
-  return json({ enabled: true, messages: out });
+  return out;
+}
+
+const PHONE_RE = /^\+\d{8,15}$/;
+const KINDS = new Set(["text", "image", "audio", "video", "document", "sticker", "other"]);
+
+/** Köprüden gelen/giden yazılı mesajlar (sohbet sayfası için). Tekrarlar wa_id ile elenir. */
+async function inbound(db: Db, b: Record<string, unknown>) {
+  const list = Array.isArray(b.messages) ? b.messages.slice(0, 20) : [];
+  const rows = [];
+  for (const x of list as Record<string, unknown>[]) {
+    const wa_id = str(x?.wa_id, 128), phone = str(x?.phone, 20);
+    const ts = Number(x?.ts);
+    if (!wa_id || !phone || !PHONE_RE.test(phone) || !Number.isFinite(ts)) continue;
+    const kind = KINDS.has(String(x.kind)) ? String(x.kind) : "other";
+    rows.push({ wa_id, phone, from_me: x.from_me === true, body: str(x.body, 4000) ?? "", kind, push_name: x.from_me === true ? null : str(x.push_name, 100), ts: new Date(ts * 1000).toISOString() });
+  }
+  if (!rows.length) return json({ ok: true, saved: 0 });
+  const phones = [...new Set(rows.map((r) => r.phone))];
+  const { data: cs } = await db.from("customers").select("id, phone").in("phone", phones);
+  const cust = new Map((cs ?? []).map((c) => [c.phone, c.id]));
+  const { error } = await db.from("wa_messages").upsert(rows.map((r) => ({ ...r, customer_id: cust.get(r.phone) ?? null })), { onConflict: "wa_id", ignoreDuplicates: true });
+  if (error) return json({ error: "db" }, 500);
+  return json({ ok: true, saved: rows.length });
 }
 
 async function outboxResult(db: Db, b: Record<string, unknown>) {
@@ -64,6 +94,12 @@ async function outboxResult(db: Db, b: Record<string, unknown>) {
     ? { status: "sent", sent_at: new Date().toISOString(), error: null }
     : { status: "failed", error: str(b.error, 300) ?? "hata" }).eq("id", id).eq("status", "sending").select("customer_id, visit_id, kind, body").maybeSingle();
   if (ok && m) await db.from("message_log").insert({ customer_id: m.customer_id, visit_id: m.visit_id, kind: m.kind ?? "wa", body: String(m.body).slice(0, 2000) });
+  // Sohbet sayfasında görünsün: gönderilen mesajı kaydet (köprünün bildirdiği WhatsApp kimliğiyle)
+  const waId = str(b.wa_id, 128), to = str(b.to, 20);
+  if (ok && m && waId && to && PHONE_RE.test(to)) {
+    const { error: e } = await db.from("wa_messages").insert({ wa_id: waId, phone: to, from_me: true, body: String(m.body).slice(0, 4000), kind: "text", ts: new Date().toISOString(), customer_id: m.customer_id, outbox_id: id });
+    if (e) await db.from("wa_messages").update({ outbox_id: id }).eq("wa_id", waId);
+  }
   return json({ ok: true });
 }
 
@@ -91,6 +127,7 @@ export async function POST(req: NextRequest) {
 
   if (b.action === "outbox_claim") return claimOutbox(db);
   if (b.action === "outbox_result") return outboxResult(db, b);
+  if (b.action === "inbound") return inbound(db, b);
   if (b.action !== "heartbeat") return json({ error: "unknown_action" }, 400);
 
   // 3) Durum kaydı (bilinmeyen alanlar yok sayılır)
