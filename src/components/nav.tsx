@@ -14,6 +14,7 @@ export const NAV: Item[] = [
   { key: "randevular", href: "/panel/takvim", label: "Randevular", icon: "▦" },
   { key: "calisma", href: "/panel/personel/takvim", label: "Çalışma takvimi", icon: "◷" },
   { key: "online", href: "/panel/online", label: "Online talepler", icon: "⇲" },
+  { key: "whatsapp", href: "/panel/whatsapp", label: "WhatsApp", icon: "✆" },
   {
     key: "musteriler", label: "Müşteriler", icon: "☺",
     children: [
@@ -117,16 +118,20 @@ export function Nav({ vertical = false, staffMode = false }: { vertical?: boolea
   const [open, setOpen] = useState<Record<string, boolean>>({});
   // Onay bekleyen online talep sayısı: sayfa değişince ve 30 sn'de bir yenilenir
   const [pending, setPending] = useState(0);
+  const [waUnread, setWaUnread] = useState(0);
   useEffect(() => {
     const db = createClient();
     let alive = true;
     if (staffMode) return;
     const load = async () => {
-      const { count } = await db.from("booking_requests").select("id", { count: "exact", head: true }).eq("status", "new");
-      if (alive) setPending(count ?? 0);
+      const [{ count }, { data: chats }] = await Promise.all([
+        db.from("booking_requests").select("id", { count: "exact", head: true }).eq("status", "new"),
+        db.from("wa_chat_list").select("unread").gt("unread", 0),
+      ]);
+      if (alive) { setPending(count ?? 0); setWaUnread((chats ?? []).length); }
     };
     load();
-    const id = setInterval(load, 30000);
+    const id = setInterval(load, 15000);
     return () => { alive = false; clearInterval(id); };
   }, [path, staffMode]);
   // Bulunduğunuz sayfanın grubu açık gelir
@@ -168,6 +173,9 @@ export function Nav({ vertical = false, staffMode = false }: { vertical?: boolea
             className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold whitespace-nowrap ${active ? "bg-green-soft text-green" : "text-muted hover:bg-sunk hover:text-ink"}`}>
             <span aria-hidden className="w-4 text-center">{it.icon}</span>
             <span className={vertical ? "flex-1" : "hidden sm:inline flex-1"}>{t(it.label)}</span>
+            {it.key === "whatsapp" && waUnread > 0 && (
+              <span className="ml-auto min-w-[20px] h-5 px-1.5 rounded-full bg-[#25d366] text-white text-[11px] font-bold grid place-items-center" title={`${waUnread} ${t("okunmamış sohbet")}`}>{waUnread}</span>
+            )}
             {it.key === "online" && pending > 0 && (
               <span className="ml-auto min-w-[20px] h-5 px-1.5 rounded-full bg-[#e5484d] text-white text-[11px] font-bold grid place-items-center" title={`${pending} ${t("onay bekliyor")}`}>{pending}</span>
             )}

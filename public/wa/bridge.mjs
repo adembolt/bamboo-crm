@@ -6,7 +6,8 @@
 // Gönderim:   YALNIZ CRM'deki wa_outbox kuyruğundaki mesajları gönderir ve yalnız panelde
 //             wa_bridge.send_enabled açıkken (CRM kapalıysa kuyruk boş döner). 10 sn'de bir sorar,
 //             mesajlar arasında 3 sn bekler. Kendi kendine mesaj yazmaz.
-// Ne YAPMAZ:  Gelen mesajları okumaz/işaretlemez/işlemez.
+// Sohbet:     Kişilerle (grup değil) yazışmaların metnini CRM'in WhatsApp sayfasına kaydeder.
+// Ne YAPMAZ:  "Okundu" göndermez, çevrimiçi görünmez, gelen mesaja kendiliğinden cevap yazmaz.
 //
 // Ayarlar: ~/BambooWhatsApp/config.json  { "url": "https://…", "token": "…" }
 // Oturum:  ~/BambooWhatsApp/auth  (yeniden başlatmada tekrar QR gerekmez)
@@ -17,7 +18,7 @@ import os from "node:os";
 import path from "node:path";
 import makeWASocket, { useMultiFileAuthState as loadMultiFileAuthState, DisconnectReason, Browsers, fetchLatestBaileysVersion } from "baileys";
 
-const BRIDGE_VERSION = "1.1.0";
+const BRIDGE_VERSION = "1.2.0";
 const HOME = process.env.BAMBOO_WA_HOME || path.join(os.homedir(), "BambooWhatsApp");
 const AUTH_DIR = path.join(HOME, "auth");
 const LOG_FILE = path.join(HOME, "bridge.log");
@@ -253,8 +254,11 @@ async function start() {
       }
       if (u.connection === "close") onClose(u.lastDisconnect?.error, authState.creds?.registered);
     });
-    // BİLİNÇLİ OLARAK: messages.upsert / messages.update / chats.* dinlenmez. Gelen mesajlar
-    // okunmaz, "okundu" yapılmaz, işlenmez.
+    // Sohbet kaydı: yalnız kişisel sohbetlerin metni CRM'e iletilir. "Okundu" gönderilmez.
+    s.ev.on("messages.upsert", ({ messages }) => {
+      if (gen !== generation) return;
+      for (const m of messages ?? []) { try { collect(s, m); } catch (e) { log("warn", "mesaj okunamadı:", e?.message || e); } }
+    });
     //
     // Gönderim: aşağıdaki pumpOutbox() yalnız CRM kuyruğundan, send_enabled açıkken gönderir.
   } catch (e) {
@@ -301,6 +305,63 @@ function onClose(err, registered) {
   backoffMs = Math.min(backoffMs * 2, 60_000);
 }
 
+// ---------- sohbet kaydı (CRM WhatsApp sayfası) ----------
+const inbox = [];
+function unwrap(msg) {
+  let m = msg;
+  for (let i = 0; i < 4 && m; i++) {
+    const inner = m.ephemeralMessage?.message || m.viewOnceMessage?.message || m.viewOnceMessageV2?.message || m.documentWithCaptionMessage?.message || m.editedMessage?.message;
+    if (!inner) break;
+    m = inner;
+  }
+  return m || {};
+}
+function contentOf(msg) {
+  const m = unwrap(msg);
+  if (m.conversation) return ["text", m.conversation];
+  if (m.extendedTextMessage?.text) return ["text", m.extendedTextMessage.text];
+  if (m.imageMessage) return ["image", m.imageMessage.caption || ""];
+  if (m.videoMessage) return ["video", m.videoMessage.caption || ""];
+  if (m.audioMessage) return ["audio", ""];
+  if (m.documentMessage) return ["document", m.documentMessage.fileName || m.documentMessage.caption || ""];
+  if (m.stickerMessage) return ["sticker", ""];
+  if (m.contactMessage) return ["other", m.contactMessage.displayName || "kişi kartı"];
+  if (m.locationMessage) return ["other", "konum"];
+  return null; // tepki, silme, sistem mesajları vb. kaydedilmez
+}
+function collect(s, m) {
+  const k = m?.key ?? {};
+  let jid = String(k.remoteJid || "");
+  if (!jid || jid.endsWith("@g.us") || jid.includes("broadcast") || jid.endsWith("@newsletter")) return;
+  if (jid.endsWith("@lid")) {
+    const alt = k.remoteJidAlt || k.senderPn;
+    if (alt && String(alt).includes("@s.whatsapp.net")) jid = String(alt);
+    else return; // telefon numarası bilinmiyor
+  }
+  if (!jid.endsWith("@s.whatsapp.net")) return;
+  const digits = jid.split("@")[0].split(":")[0].replace(/\D/g, "");
+  if (digits.length < 8 || !m.message) return;
+  const c = contentOf(m.message);
+  if (!c) return;
+  const ts = Number(m.messageTimestamp?.toString?.() ?? m.messageTimestamp) || Math.floor(Date.now() / 1000);
+  inbox.push({ wa_id: k.id, phone: `+${digits}`, from_me: !!k.fromMe, kind: c[0], body: String(c[1]).slice(0, 4000), push_name: k.fromMe ? null : (m.pushName || null), ts });
+  if (inbox.length > 1000) inbox.splice(0, inbox.length - 1000);
+}
+let flushing = false;
+async function flushInbox() {
+  if (flushing || !inbox.length || !config) return;
+  flushing = true;
+  try {
+    while (inbox.length) {
+      const batch = inbox.slice(0, 10);
+      await api({ action: "inbound", messages: batch });
+      inbox.splice(0, batch.length);
+    }
+  } catch (e) { log("warn", "sohbet kaydedilemedi:", e?.message || e); }
+  finally { flushing = false; }
+}
+setInterval(flushInbox, 3_000);
+
 // ---------- gönderim kuyruğu (wa_outbox) ----------
 let pumping = false;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -320,20 +381,21 @@ async function pumpOutbox() {
   try {
     const { messages = [] } = await api({ action: "outbox_claim" });
     for (const m of messages) {
-      let ok = false, error = null;
+      let ok = false, error = null, waId = null;
       try {
         const digits = String(m.to).replace(/\D/g, "");
         if (digits.length < 10) throw new Error("geçersiz numara");
         const [hit] = (await sock.onWhatsApp(digits)) ?? [];
         if (!hit?.exists) throw new Error("bu numarada WhatsApp yok");
-        await sock.sendMessage(hit.jid, { text: String(m.body) });
+        const sent = await sock.sendMessage(hit.jid, { text: String(m.body) });
+        waId = sent?.key?.id ?? null;
         ok = true;
         log("info", `gönderildi → +${digits.slice(0, 4)}…${digits.slice(-2)} (${m.id.slice(0, 8)})`);
       } catch (e) {
         error = String(e?.message || e).slice(0, 300);
         log("warn", `gönderilemedi (${m.id.slice(0, 8)}): ${error}`);
       }
-      try { await api({ action: "outbox_result", id: m.id, ok, error }); } catch (e) { log("warn", "sonuç bildirilemedi:", e?.message || e); }
+      try { await api({ action: "outbox_result", id: m.id, ok, error, wa_id: waId, to: `+${String(m.to).replace(/\D/g, "")}` }); } catch (e) { log("warn", "sonuç bildirilemedi:", e?.message || e); }
       await sleep(3_000);
     }
   } catch (e) {
