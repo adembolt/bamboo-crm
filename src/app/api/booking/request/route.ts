@@ -1,3 +1,4 @@
+import { queueSalonNotice } from "@/lib/wa-outbox";
 import type { NextRequest } from "next/server";
 import { serverFlexPrice } from "@/lib/flex-price-server";
 import { createHash } from "node:crypto";
@@ -52,6 +53,9 @@ export async function POST(req: NextRequest) {
     .select("id")
     .single();
   if (insErr || !reqRow) return Response.json({ error: "generic" }, { status: 500 });
+
+  // Salonun WhatsApp numarasına "yeni online talep" bildirimi (gönderim açıksa köprü hemen iletir)
+  try { await queueSalonNotice(reqRow.id); } catch (e) { console.error("talep bildirimi kuyruğa alınamadı", e); }
 
   // Onay gerekmiyorsa doğrudan takvime işle
   if (settings && !settings.online_requires_approval) {

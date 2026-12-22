@@ -40,3 +40,30 @@ export async function queueOnlineConfirmed(o: { requestId: string; visitId: stri
     .single();
   return (ins?.id as string) ?? null;
 }
+
+/** Yeni online talep geldiğinde salonun bağlı WhatsApp numarasına kısa bildirim */
+export async function queueSalonNotice(requestId: string) {
+  const db = createAdminClient();
+  const [{ data: br }, { data: r }] = await Promise.all([
+    db.from("wa_bridge").select("phone").eq("id", 1).maybeSingle(),
+    db.from("booking_requests").select("first_name, last_name, phone, starts_at, notes, service:services(name_tr), staff:staff(full_name)").eq("id", requestId).single(),
+  ]);
+  const to = normalizePhone(br?.phone ?? "");
+  if (!r || !/^\+\d{10,15}$/.test(to)) return null;
+  const svc = r.service as unknown as { name_tr: string } | null;
+  const staff = r.staff as unknown as { full_name: string } | null;
+  const lines = [
+    "🔔 Yeni online randevu talebi",
+    "",
+    `• ${[r.first_name, r.last_name].filter(Boolean).join(" ")} · ${r.phone}`,
+    `• ${fmtForLocale(r.starts_at, "tr")}, saat ${fmtTime(r.starts_at)}`,
+    `• ${svc?.name_tr ?? ""}${staff?.full_name ? ` · ${staff.full_name}` : ""}`,
+    r.notes ? `• Not: ${String(r.notes).slice(0, 200)}` : "",
+    "",
+    "Onaylamak için: CRM → Online talepler",
+  ].filter((l, i, a) => l !== "" || (a[i - 1] ?? "") !== "");
+  const { data: ins } = await db.from("wa_outbox")
+    .insert({ to_phone: to, body: lines.join("\n").trim(), kind: "salon_new_request", dedupe_key: `salon_new_request:${requestId}` })
+    .select("id").single();
+  return (ins?.id as string) ?? null;
+}
