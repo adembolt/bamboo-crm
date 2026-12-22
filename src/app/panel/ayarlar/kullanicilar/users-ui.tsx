@@ -4,14 +4,14 @@ import { useRouter } from "next/navigation";
 import { useT } from "@/lib/i18n/client";
 import { fmtDate } from "@/lib/format";
 import type { AppRole } from "@/lib/database.types";
-import { inviteUser, updateUser, setUserBlocked, sendPasswordReset } from "./actions";
+import { inviteUser, updateUser, setUserBlocked, sendPasswordReset, setUserPassword } from "./actions";
 
 export type UserRow = { id: string; name: string; role: AppRole; staffId: string | null; email: string; lastSignIn: string | null; invited: boolean; blocked: boolean; me: boolean };
 const ROLE: Record<AppRole, [string, string]> = {
   owner: ["Sahip", "Her şey, kullanıcı ve yönetici atama"],
   manager: ["Yönetici", "Her şey: ayarlar, personel, maaş, raporlar"],
   reception: ["Resepsiyon", "Randevu, müşteri, kasa; ayar ve maaş yok"],
-  staff: ["Personel", "Sadece kendi takvimini görür, değişiklik yapamaz"],
+  staff: ["Personel", "Kendi randevuları ve kazancı; tüm müşteri listesini görür"],
 };
 
 export function UsersUI({ rows, staff, isOwner }: { rows: UserRow[]; staff: { id: string; full_name: string }[]; isOwner: boolean }) {
@@ -21,6 +21,7 @@ export function UsersUI({ rows, staff, isOwner }: { rows: UserRow[]; staff: { id
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [inv, setInv] = useState({ email: "", name: "", role: "reception" as AppRole, staffId: "" });
   const [edit, setEdit] = useState<UserRow | null>(null);
+  const [pw, setPw] = useState<{ id: string; v: string } | null>(null);
   const roles = (Object.keys(ROLE) as AppRole[]).filter((r) => isOwner || (r !== "owner" && r !== "manager"));
   const run = (fn: () => Promise<{ ok: boolean; error?: string }>, ok: string, after?: () => void) => { setMsg(null); start(async () => { try { const r = await fn(); if (!r.ok) setMsg({ ok: false, text: t(r.error ?? "Hata") }); else { after?.(); setMsg({ ok: true, text: ok }); router.refresh(); } } catch (e) { setMsg({ ok: false, text: e instanceof Error ? t(e.message) : String(e) }); } }); };
   const staffName = (id: string | null) => staff.find((s) => s.id === id)?.full_name;
@@ -47,7 +48,11 @@ export function UsersUI({ rows, staff, isOwner }: { rows: UserRow[]; staff: { id
             ) : (
               <div className="flex gap-2 flex-wrap">
                 <button className="btn ghost sm" onClick={() => setEdit(u)}>{t("Düzenle")}</button>
-                {u.email && <button className="btn ghost sm" disabled={pending} onClick={() => run(() => sendPasswordReset(u.email), t("Şifre belirleme e-postası gönderildi."))}>{t("Şifre e-postası gönder")}</button>}
+                {isOwner && !u.me && u.role !== "owner" && (pw?.id === u.id
+                  ? <span className="flex gap-1 items-center"><span className="inp"><input type="text" autoComplete="off" placeholder={t("Yeni şifre (en az 8)")} value={pw.v} onChange={(e) => setPw({ id: u.id, v: e.target.value })} /></span>
+                      <button className="btn sm" disabled={pending || pw.v.length < 8} onClick={() => run(() => setUserPassword(u.id, pw.v), t("Şifre belirlendi."), () => setPw(null))}>{t("Kaydet")}</button>
+                      <button className="btn ghost sm" onClick={() => setPw(null)}>{t("Vazgeç")}</button></span>
+                  : <button className="btn ghost sm" onClick={() => setPw({ id: u.id, v: "" })}>{t("Şifre belirle")}</button>)}
                 {!u.me && u.role !== "owner" && <button className="btn ghost sm" disabled={pending} onClick={() => { if (u.blocked || confirm(t("Bu kullanıcının girişi kapatılsın mı?"))) run(() => setUserBlocked(u.id, !u.blocked), u.blocked ? t("Erişim açıldı.") : t("Erişim kapatıldı.")); }}>{u.blocked ? t("Erişimi aç") : t("Erişimi kapat")}</button>}
               </div>
             )}

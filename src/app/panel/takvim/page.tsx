@@ -58,7 +58,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/panel/t
   const busyDays = new Set((monthVisits ?? []).map((v) => v.visit_date));
   const counts: Record<string, number> = {};
   for (const v of monthVisits ?? []) counts[v.visit_date] = (counts[v.visit_date] ?? 0) + 1;
-  const canWrite = !!profile && ["owner", "manager", "reception"].includes(profile.role);
+  const canWrite = !!profile && (["owner", "manager", "reception"].includes(profile.role) || (profile.role === "staff" && !!profile.staff_id));
   const summary = await loadDaySummary(supabase, d, kasa, { staff: day.staff, items: day.items, schedules: day.schedules, dayHours: day.dayHours, timeOff: day.timeOff, openTime: day.settings.open_time, closeTime: day.settings.close_time });
   const wantStaff = typeof sp.s === "string" ? sp.s : "";
   const weekStaffId = day.staff.find((x) => x.id === wantStaff)?.id
@@ -108,7 +108,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/panel/t
           <span className="inp"><input type="date" name="d" defaultValue={d} /></span>
         </form>
         {canWrite && view !== "month" && view !== "list" && <NewApptButton />}
-        {canWrite && <Link href={`/panel/kasa?d=${d}`} className="dk-btn dk-green">{t("Satış oluştur")}</Link>}
+        {canWrite && profile?.role !== "staff" && <Link href={`/panel/kasa?d=${d}`} className="dk-btn dk-green">{t("Satış oluştur")}</Link>}
         </div>
       </header>
       {view === "month" ? <MonthView date={d} counts={counts} /> : view === "list" ? <ListView date={d} items={day.items} staff={day.staff} /> : <CalendarShell side={<>

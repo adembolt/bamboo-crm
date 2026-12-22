@@ -97,13 +97,20 @@ const under = (path: string, href: string) => { const b = bare(href); return b =
 /** Tüm menüde en uzun eşleşen bağlantı seçili sayılır (ör. /panel/kasa/hediye → Müşteriler › Hediye çekleri) */
 function bestHref(path: string) {
   let best: string | null = null;
-  for (const it of NAV) for (const h of it.children ? it.children.map((c) => c.href) : [it.href!]) {
+  for (const it of [...NAV, ...STAFF_NAV]) for (const h of it.children ? it.children.map((c) => c.href) : [it.href!]) {
     if (under(path, h) && (!best || bare(h).length >= bare(best).length)) best = h;
   }
   return best;
 }
 
-export function Nav({ vertical = false }: { vertical?: boolean } = {}) {
+/* Personel girişi (ör. kiracı): yalnız kendi takvimi, müşterileri ve kazancı */
+const STAFF_NAV: Item[] = [
+  { key: "randevular", href: "/panel/takvim", label: "Randevular", icon: "▦" },
+  { key: "musteriler", href: "/panel/musteriler", label: "Müşteriler", icon: "☺" },
+  { key: "kazanc", href: "/panel/kazancim", label: "Kazancım", icon: "₺" },
+];
+
+export function Nav({ vertical = false, staffMode = false }: { vertical?: boolean; staffMode?: boolean } = {}) {
   const path = usePathname();
   const t = useT();
   const best = bestHref(path);
@@ -113,6 +120,7 @@ export function Nav({ vertical = false }: { vertical?: boolean } = {}) {
   useEffect(() => {
     const db = createClient();
     let alive = true;
+    if (staffMode) return;
     const load = async () => {
       const { count } = await db.from("booking_requests").select("id", { count: "exact", head: true }).eq("status", "new");
       if (alive) setPending(count ?? 0);
@@ -120,7 +128,7 @@ export function Nav({ vertical = false }: { vertical?: boolean } = {}) {
     load();
     const id = setInterval(load, 30000);
     return () => { alive = false; clearInterval(id); };
-  }, [path]);
+  }, [path, staffMode]);
   // Bulunduğunuz sayfanın grubu açık gelir
   useEffect(() => {
     const g = NAV.find((it) => it.children?.some((c) => c.href === best));
@@ -129,7 +137,7 @@ export function Nav({ vertical = false }: { vertical?: boolean } = {}) {
 
   return (
     <nav className={vertical ? "flex flex-col gap-1" : "flex md:flex-col gap-1 overflow-x-auto md:overflow-y-auto flex-1 md:flex-none"} aria-label={t("Ana menü")}>
-      {NAV.map((it) => {
+      {(staffMode ? STAFF_NAV : NAV).map((it) => {
         if (it.children) {
           const has = it.children.some((c) => c.href === best);
           const isOpen = !!open[it.key];

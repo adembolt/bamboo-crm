@@ -6,6 +6,14 @@ import { localToIso, todayIso, normalizePhone } from "@/lib/format";
 import type { VisitStatus } from "@/lib/database.types";
 import { getT } from "@/lib/i18n/server";
 import { pickResource } from "@/lib/resources";
+import { createAdminClient } from "@/lib/supabase/server";
+
+/** Personel girişi: ziyarette başka personelin etkin hizmeti var mı (tümünü görmek için yönetici istemcisi) */
+async function othersInVisit(visitId: string, staffId: string) {
+  const { count } = await createAdminClient().from("visit_items").select("id", { count: "exact", head: true }).eq("visit_id", visitId).neq("staff_id", staffId).neq("status", "cancelled");
+  return (count ?? 0) > 0;
+}
+const MIXED = "Bu randevuda başka personelin hizmeti de var; değişikliği salon yapar.";
 
 const ISTANBUL = (iso: string) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(new Date(iso));
 const HHMM = (iso: string) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Europe/Istanbul" }).format(new Date(iso));
@@ -70,15 +78,23 @@ async function audit(action: string, visitId: string, diff: unknown) {
 }
 
 export async function saveVisit(input: SaveVisitInput) {
-  const { supabase } = await requireOps();
+  const { supabase: userDb, staffId } = await requireOps();
   const t = await getT();
   const lines = input.lines.filter((l) => l.serviceName.trim());
+  if (staffId) for (const l of lines) l.staffId = staffId; // personel yalnız kendi adına randevu tutar
   if (!lines.length) return { ok: false as const, error: t("En az bir hizmet olmalı.") };
   for (const l of lines) if (!/^\d{2}:\d{2}$/.test(l.time) || !(l.duration > 0)) return { ok: false as const, error: t("Saat ve süre geçerli olmalı.") };
 
-  const { data: before } = await supabase.from("visits").select("visit_date, status, customer_id, notes, color, items:visit_items(id, service_name, staff_id, starts_at, price, discount, status)").eq("id", input.visitId).single();
+  const { data: before } = await userDb.from("visits").select("visit_date, status, customer_id, notes, color, items:visit_items(id, service_name, staff_id, starts_at, price, discount, status)").eq("id", input.visitId).single();
   const liveBefore = (before?.items ?? []).filter((i) => i.status !== "cancelled" || before?.status === "cancelled");
   if (!before) return { ok: false as const, error: t("Ziyaret bulunamadı.") };
+  if (staffId) {
+    if (await othersInVisit(input.visitId, staffId)) return { ok: false as const, error: t(MIXED) };
+    const mine = new Set((before.items ?? []).map((i) => i.id));
+    if (lines.some((l) => l.id && !mine.has(l.id))) return { ok: false as const, error: t("Ziyaret bulunamadı.") };
+  }
+  // personel: erişim yukarıda doğrulandı; kabin/çakışma kontrolleri tüm salonu görebilsin diye yazma yönetici istemcisiyle
+  const supabase = staffId ? createAdminClient() : userDb;
 
   const { error: ve } = await supabase.from("visits").update({
     visit_date: input.date, customer_id: input.isAnonymous ? null : input.customerId, is_anonymous: input.isAnonymous, status: input.status,
@@ -136,9 +152,11 @@ export async function saveVisit(input: SaveVisitInput) {
 /** Yeni randevu: büyük düzenleme penceresinden doğrudan oluşturur.
  *  Müşterinin o gün başka randevusu varsa hizmetler o randevuya eklenir (tek kart). */
 export async function createVisit(input: Omit<SaveVisitInput, "visitId">) {
-  const { supabase, user } = await requireOps();
+  const { supabase: userDb, user, staffId } = await requireOps();
+  const supabase = staffId ? createAdminClient() : userDb; // personel: hizmetler zorla kendi adına (aşağıda)
   const t = await getT();
   const lines = input.lines.filter((l) => l.serviceName.trim());
+  if (staffId) for (const l of lines) l.staffId = staffId;
   if (!lines.length) return { ok: false as const, error: t("En az bir hizmet olmalı.") };
   for (const l of lines) if (!/^\d{2}:\d{2}$/.test(l.time) || !(l.duration > 0)) return { ok: false as const, error: t("Saat ve süre geçerli olmalı.") };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return { ok: false as const, error: t("Tarih geçersiz.") };
@@ -189,7 +207,8 @@ export async function createVisit(input: Omit<SaveVisitInput, "visitId">) {
 }
 
 export async function setVisitFlag(visitId: string, status: VisitStatus) {
-  const { supabase } = await requireOps();
+  const { supabase, staffId } = await requireOps();
+  if (staffId && await othersInVisit(visitId, staffId)) return { ok: false as const, error: (await getT())(MIXED) };
   const { data: v } = await supabase.from("visits").select("status, customer_id").eq("id", visitId).single();
   const { count: paid } = await supabase.from("sales").select("id", { count: "exact", head: true }).eq("visit_id", visitId);
   if (paid) return { ok: false as const, error: (await getT())("Ödemesi alınmış randevunun durumu değiştirilemez. Önce kasadan satışı iptal edin.") };
@@ -314,7 +333,9 @@ export async function staffDayItems(date: string) {
 
 /** Düzenleme ekranında yeni müşteri: telefon kayıtlıysa onu döndürür */
 export async function quickCustomer(input: { first_name: string; last_name: string; phone: string }) {
-  const { supabase } = await requireOps();
+  const { supabase: userDb, staffId } = await requireOps();
+  // personel salondaki kayıtlı müşteriyi göremez; aynı telefon varsa yeni kayıt açmak yerine o kayıt kullanılır
+  const supabase = staffId ? createAdminClient() : userDb;
   const t = await getT();
   const first = input.first_name.trim();
   if (!first) return { ok: false as const, error: t("Ad gerekli.") };
@@ -323,7 +344,7 @@ export async function quickCustomer(input: { first_name: string; last_name: stri
     const { data: ex } = await supabase.from("customers").select("id, first_name, last_name, phone").eq("phone", phone).maybeSingle();
     if (ex) return { ok: true as const, customer: ex };
   }
-  const { data, error } = await supabase.from("customers").insert({ first_name: first, last_name: input.last_name.trim(), phone, source: "salon" }).select("id, first_name, last_name, phone").single();
+  const { data, error } = await userDb.from("customers").insert({ first_name: first, last_name: input.last_name.trim(), phone, source: "salon" }).select("id, first_name, last_name, phone").single();
   if (error || !data) return { ok: false as const, error: error?.message ?? t("Müşteri oluşturulamadı") };
   return { ok: true as const, customer: data };
 }
