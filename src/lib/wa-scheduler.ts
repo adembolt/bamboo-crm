@@ -130,14 +130,6 @@ async function run(db: Db) {
     for (const r of sent ?? []) if (r.visit_id && r.meta_start) notified.set(r.visit_id, r.meta_start);
   }
 
-  // Randevuyu açan kullanıcının personel kaydı (kendi açtığı randevu için personele bildirim gitmez)
-  const creators = [...new Set((vs ?? []).map((v) => (v as unknown as Visit).created_by).filter(Boolean))] as string[];
-  const creatorStaff = new Map<string, string | null>();
-  if (creators.length) {
-    const { data: pr } = await db.from("profiles").select("id, staff_id").in("id", creators);
-    for (const r of pr ?? []) creatorStaff.set(r.id, r.staff_id);
-  }
-
   for (const raw of vs ?? []) {
     const v = raw as unknown as Visit;
     const c = v.customer;
@@ -152,10 +144,10 @@ async function run(db: Db) {
       // Randevu oluşturuldu (online gelenler hariç; içe aktarılanlar hariç; 1 dk düzenleme payı)
       if (v.source !== "online" && !v.import_ref && created >= since && t - created >= EDIT_GRACE && t - created < 6 * HOUR && start > t)
         add(`created:${v.id}`, "created", c, v.id, fieldsFor(active), new Date(start).toISOString());
-      // Personele "yeni randevu" bildirimi (her hizmet veren kişiye bir kez; kendi açtığı randevu hariç)
+      // Personele "yeni randevu" bildirimi (her hizmet veren kişiye bir kez; kendi açtığı randevu dahil — Adem'in isteği)
       if (!v.import_ref && created >= since && created >= STAFF_NOTIFY_FROM && t - created >= EDIT_GRACE && t - created < 6 * HOUR && start > t) {
         const byStaff = new Map<string, Item[]>();
-        for (const i of active) if (i.staff?.id && i.staff.id !== creatorStaff.get(v.created_by ?? "")) byStaff.set(i.staff.id, [...(byStaff.get(i.staff.id) ?? []), i]);
+        for (const i of active) if (i.staff?.id) byStaff.set(i.staff.id, [...(byStaff.get(i.staff.id) ?? []), i]);
         for (const [sid, its] of byStaff) {
           const ph = normalizePhone(its[0].staff?.phone ?? "");
           if (!/^\+\d{10,15}$/.test(ph)) continue;
