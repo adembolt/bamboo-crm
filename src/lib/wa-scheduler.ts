@@ -160,9 +160,14 @@ async function run(db: Db) {
       if (prev && new Date(prev).getTime() !== start && start > t && updated >= since && t - updated >= EDIT_GRACE)
         add(`rescheduled:${v.id}:${start}`, "rescheduled", c, v.id, fieldsFor(active), new Date(start).toISOString());
       // Hatırlatmalar
+      // Randevu hatırlatma saatine çok yakın açıldıysa hatırlatma gönderilmez: müşteri az önce "oluşturuldu"
+      // mesajını aldı (ör. 18:50 randevusu 17:44'te açılınca 17:50'de ikinci mesaj gitmesin — Adem'in isteği).
+      // Boşluk: en az 2 saat; 1 gün önceki hatırlatma için 12 saat. İçe aktarılanlar "oluşturuldu" almadığı için hariç.
       for (const off of v.remind_offsets ?? []) {
         const at = start - off * MIN;
-        if (at >= since && t >= at && t < start - 10 * MIN && created < at)
+        const minGap = Math.max(2 * HOUR, (off * MIN) / 2);
+        const justCreated = !v.import_ref && at - created < minGap;
+        if (at >= since && t >= at && t < start - 10 * MIN && created < at && !justCreated)
           add(`reminder:${off}:${v.id}:${start}`, "reminder", c, v.id, fieldsFor(active));
       }
     }
