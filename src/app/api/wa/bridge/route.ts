@@ -40,7 +40,7 @@ async function claimOutbox(db: Db) {
   // Numara engellenmesin: HER mesaj arasında en az 30 sn boşluk. Randevu mesajları sıranın önüne geçer;
   // toplu tebrikler kaldığı yerden, önceki mesajdan 1,5–2 dk sonra devam eder.
   // Elle yazılan sohbet cevapları (CRM WhatsApp sayfası) bekletilmez, sıranın en önüne geçer
-  const { data: manual } = await db.from("wa_outbox").select("id, to_phone, body, kind").eq("status", "queued").in("kind", ["manual", "wa_delete"]).order("created_at").limit(3);
+  const { data: manual } = await db.from("wa_outbox").select("id, to_phone, body, kind, media_path, media_mime, media_name, quoted_wa_id").eq("status", "queued").in("kind", ["manual", "wa_delete", "wa_react"]).order("created_at").limit(3);
   if (manual?.length) return json({ enabled: true, messages: await claimRows(db, manual) });
   const { data: last } = await db.from("wa_outbox").select("sent_at").not("sent_at", "is", null).order("sent_at", { ascending: false }).limit(1);
   const since = Date.now() - (last?.[0]?.sent_at ? new Date(last[0].sent_at).getTime() : 0);
@@ -54,12 +54,23 @@ async function claimOutbox(db: Db) {
   return json({ enabled: true, messages: await claimRows(db, q ?? []) });
 }
 
-async function claimRows(db: Db, rows: { id: string; to_phone: string; body: string; kind?: string | null }[]) {
-  const out: { id: string; to: string; body: string; del?: string }[] = [];
+type OutRow = { id: string; to_phone: string; body: string; kind?: string | null; media_path?: string | null; media_mime?: string | null; media_name?: string | null; quoted_wa_id?: string | null };
+type Claimed = { id: string; to: string; body: string; del?: string; media?: { path: string; mime: string; name: string }; quoted?: { id: string; fromMe: boolean; body: string }; react?: { id: string; fromMe: boolean; emoji: string } };
+async function claimRows(db: Db, rows: OutRow[]) {
+  const out: Claimed[] = [];
   for (const m of rows) {
     const { data: got } = await db.from("wa_outbox").update({ status: "sending" }).eq("id", m.id).eq("status", "queued").select("id");
+    if (!got?.length) continue;
     // "wa_delete": gövde, herkesten silinecek mesajın WhatsApp kimliğidir (köprü 1.3.0+)
-    if (got?.length) out.push(m.kind === "wa_delete" ? { id: m.id, to: m.to_phone, body: "", del: m.body } : { id: m.id, to: m.to_phone, body: m.body });
+    if (m.kind === "wa_delete") { out.push({ id: m.id, to: m.to_phone, body: "", del: m.body }); continue; }
+    let q: { wa_id: string; from_me: boolean; body: string } | null = null;
+    if (m.quoted_wa_id) ({ data: q } = await db.from("wa_messages").select("wa_id, from_me, body").eq("wa_id", m.quoted_wa_id).maybeSingle());
+    if (m.kind === "wa_react") { if (q) out.push({ id: m.id, to: m.to_phone, body: "", react: { id: q.wa_id, fromMe: q.from_me, emoji: m.body } }); else await db.from("wa_outbox").update({ status: "failed", error: "mesaj yok" }).eq("id", m.id); continue; }
+    out.push({
+      id: m.id, to: m.to_phone, body: m.body,
+      ...(m.media_path ? { media: { path: m.media_path, mime: m.media_mime ?? "application/octet-stream", name: m.media_name ?? "dosya" } } : {}),
+      ...(q ? { quoted: { id: q.wa_id, fromMe: q.from_me, body: q.body.slice(0, 500) } } : {}),
+    });
   }
   return out;
 }
@@ -76,7 +87,7 @@ async function inbound(db: Db, b: Record<string, unknown>) {
     const ts = Number(x?.ts);
     if (!wa_id || !phone || !PHONE_RE.test(phone) || !Number.isFinite(ts)) continue;
     const kind = KINDS.has(String(x.kind)) ? String(x.kind) : "other";
-    rows.push({ wa_id, phone, from_me: x.from_me === true, body: str(x.body, 4000) ?? "", kind, push_name: x.from_me === true ? null : str(x.push_name, 100), ts: new Date(ts * 1000).toISOString() });
+    rows.push({ wa_id, phone, from_me: x.from_me === true, body: str(x.body, 4000) ?? "", kind, push_name: x.from_me === true ? null : str(x.push_name, 100), ts: new Date(ts * 1000).toISOString(), quoted_wa_id: str(x.quoted_wa_id, 128), quoted_body: str(x.quoted_body, 500) });
   }
   if (!rows.length) return json({ ok: true, saved: 0 });
   const phones = [...new Set(rows.map((r) => r.phone))];
@@ -93,7 +104,8 @@ async function outboxResult(db: Db, b: Record<string, unknown>) {
   const ok = b.ok === true;
   const { data: m } = await db.from("wa_outbox").update(ok
     ? { status: "sent", sent_at: new Date().toISOString(), error: null }
-    : { status: "failed", error: str(b.error, 300) ?? "hata" }).eq("id", id).eq("status", "sending").select("customer_id, visit_id, kind, body").maybeSingle();
+    : { status: "failed", error: str(b.error, 300) ?? "hata" }).eq("id", id).eq("status", "sending").select("customer_id, visit_id, kind, body, media_path, media_mime, media_name, quoted_wa_id").maybeSingle();
+  if (m?.kind === "wa_react") return json({ ok: true });
   if (ok && m?.kind === "wa_delete") {
     await db.from("wa_messages").update({ body: "🚫 Bu mesaj silindi", kind: "other" }).eq("wa_id", String(m.body));
     return json({ ok: true });
@@ -102,8 +114,15 @@ async function outboxResult(db: Db, b: Record<string, unknown>) {
   // Sohbet sayfasında görünsün: gönderilen mesajı kaydet (köprünün bildirdiği WhatsApp kimliğiyle)
   const waId = str(b.wa_id, 128), to = str(b.to, 20);
   if (ok && m && waId && to && PHONE_RE.test(to)) {
-    const { error: e } = await db.from("wa_messages").insert({ wa_id: waId, phone: to, from_me: true, body: String(m.body).slice(0, 4000), kind: "text", ts: new Date().toISOString(), customer_id: m.customer_id, outbox_id: id });
-    if (e) await db.from("wa_messages").update({ outbox_id: id }).eq("wa_id", waId);
+    const mk = !m.media_mime ? "text" : m.media_mime.startsWith("image/") ? "image" : m.media_mime.startsWith("video/") ? "video" : m.media_mime.startsWith("audio/") ? "audio" : "document";
+    const media = { media_path: m.media_path, media_mime: m.media_mime, media_name: m.media_name };
+    let quoted_body: string | null = null;
+    if (m.quoted_wa_id) {
+      const { data: qm } = await db.from("wa_messages").select("body").eq("wa_id", m.quoted_wa_id).maybeSingle();
+      quoted_body = qm?.body?.slice(0, 500) ?? null;
+    }
+    const { error: e } = await db.from("wa_messages").insert({ wa_id: waId, phone: to, from_me: true, body: String(m.body).slice(0, 4000), kind: mk, ts: new Date().toISOString(), customer_id: m.customer_id, outbox_id: id, ack: 1, ...media, quoted_wa_id: m.quoted_wa_id, quoted_body });
+    if (e) await db.from("wa_messages").update({ outbox_id: id, ...media }).eq("wa_id", waId);
   }
   return json({ ok: true });
 }
@@ -133,6 +152,8 @@ export async function POST(req: NextRequest) {
   if (b.action === "outbox_claim") return claimOutbox(db);
   if (b.action === "outbox_result") return outboxResult(db, b);
   if (b.action === "inbound") return inbound(db, b);
+  if (b.action === "acks") return acks(db, b);
+  if (b.action === "reaction") return reaction(db, b);
   if (b.action !== "heartbeat") return json({ error: "unknown_action" }, 400);
 
   // 3) Durum kaydı (bilinmeyen alanlar yok sayılır)
@@ -155,4 +176,27 @@ export async function POST(req: NextRequest) {
   if (command) await db.from("wa_bridge").update({ command: null }).eq("id", 1).eq("command", command);
 
   return json({ command });
+}
+
+/** İletildi / okundu bilgisi (yalnız ileri gider: okundu → iletildi'ye dönmez) */
+async function acks(db: Db, b: Record<string, unknown>) {
+  const list = Array.isArray(b.acks) ? (b.acks as Record<string, unknown>[]).slice(0, 50) : [];
+  for (const a of list) {
+    const waId = str(a?.wa_id, 128), ack = Math.max(0, Math.min(5, Math.round(Number(a?.ack) || 0)));
+    if (waId && ack) await db.from("wa_messages").update({ ack }).eq("wa_id", waId).lt("ack", ack);
+  }
+  return json({ ok: true });
+}
+
+/** Tepki emojisi (müşterinin ya da telefondan salonun) */
+async function reaction(db: Db, b: Record<string, unknown>) {
+  const waId = str(b.wa_id, 128), emoji = typeof b.emoji === "string" ? b.emoji.slice(0, 16) : "";
+  if (!waId) return json({ ok: true });
+  const { data: cur } = await db.from("wa_messages").select("reactions").eq("wa_id", waId).maybeSingle();
+  if (!cur) return json({ ok: true });
+  const r = { ...(cur.reactions ?? {}) } as Record<string, string>;
+  const who = b.from_me === true ? "me" : "them";
+  if (emoji) r[who] = emoji; else delete r[who];
+  await db.from("wa_messages").update({ reactions: r }).eq("wa_id", waId);
+  return json({ ok: true });
 }

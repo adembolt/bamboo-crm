@@ -29,12 +29,12 @@ export default async function WhatsAppPage({ searchParams }: { searchParams: Pro
   let msgs: Msg[] = [], peer: Peer | null = null;
   if (sel) {
     const [{ data: m }, { data: pend }, { data: cust }] = await Promise.all([
-      supabase.from("wa_messages").select("id, from_me, body, kind, ts").eq("phone", sel).order("ts", { ascending: false }).limit(300),
-      supabase.from("wa_outbox").select("id, body, status, created_at").eq("to_phone", sel).eq("kind", "manual").in("status", ["queued", "sending", "failed"]).order("created_at"),
+      supabase.from("wa_messages").select("id, wa_id, from_me, body, kind, ts, media_path, media_mime, media_name, ack, quoted_body, reactions").eq("phone", sel).order("ts", { ascending: false }).limit(300),
+      supabase.from("wa_outbox").select("id, body, status, created_at, media_name, media_mime").eq("to_phone", sel).eq("kind", "manual").in("status", ["queued", "sending", "failed"]).order("created_at"),
       supabase.from("customers").select("id, first_name, last_name").eq("phone", sel).limit(1).maybeSingle(),
     ]);
-    msgs = [...(m ?? [])].reverse().map((x) => ({ id: x.id, fromMe: x.from_me, body: x.body, kind: x.kind, ts: x.ts }));
-    for (const p of pend ?? []) msgs.push({ id: p.id, fromMe: true, body: p.body, kind: "text", ts: p.created_at, pending: p.status === "failed" ? "failed" : "sending" });
+    msgs = [...(m ?? [])].reverse().map((x) => ({ id: x.id, waId: x.wa_id, fromMe: x.from_me, body: x.body, kind: x.kind, ts: x.ts, hasMedia: !!x.media_path, mime: x.media_mime, fileName: x.media_name, ack: x.ack, quoted: x.quoted_body, reactions: x.reactions ?? {} }));
+    for (const p of pend ?? []) msgs.push({ id: p.id, waId: null, fromMe: true, body: p.body || (p.media_name ? `📎 ${p.media_name}` : ""), kind: "text", ts: p.created_at, hasMedia: false, mime: null, fileName: null, ack: 0, quoted: null, reactions: {}, pending: p.status === "failed" ? "failed" : "sending" });
     let next: string | null = null;
     if (cust) {
       const { data: nv } = await supabase.from("visits").select("visit_date, items:visit_items(starts_at, service_name, status)").eq("customer_id", cust.id).gte("visit_date", todayIso()).neq("status", "cancelled").order("visit_date").limit(1).maybeSingle();

@@ -16,9 +16,9 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import makeWASocket, { useMultiFileAuthState as loadMultiFileAuthState, DisconnectReason, Browsers, fetchLatestBaileysVersion } from "baileys";
+import makeWASocket, { useMultiFileAuthState as loadMultiFileAuthState, DisconnectReason, Browsers, fetchLatestBaileysVersion, downloadMediaMessage } from "baileys";
 
-const BRIDGE_VERSION = "1.3.0";
+const BRIDGE_VERSION = "1.4.0";
 const HOME = process.env.BAMBOO_WA_HOME || path.join(os.homedir(), "BambooWhatsApp");
 const AUTH_DIR = path.join(HOME, "auth");
 const LOG_FILE = path.join(HOME, "bridge.log");
@@ -92,6 +92,7 @@ try {
   setTimeout(() => process.exit(1), 30_000);
 }
 const ENDPOINT = config ? new URL("/api/wa/bridge", config.url).toString() : "";
+const MEDIA_ENDPOINT = config ? new URL("/api/wa/bridge/media", config.url).toString() : "";
 
 // ---------- durum ----------
 let state = "starting";        // starting | qr | connected | reconnecting | logged_out
@@ -259,6 +260,15 @@ async function start() {
       if (gen !== generation) return;
       for (const m of messages ?? []) { try { collect(s, m); } catch (e) { log("warn", "mesaj okunamadı:", e?.message || e); } }
     });
+    // İletildi / okundu işaretleri (yalnız salonun gönderdikleri)
+    s.ev.on("messages.update", (updates) => {
+      if (gen !== generation) return;
+      for (const u of updates ?? []) {
+        const st = Number(u?.update?.status);
+        if (u?.key?.fromMe && u.key.id && st >= 2) ackQueue.push({ wa_id: u.key.id, ack: Math.min(st, 5) });
+      }
+      if (ackQueue.length > 500) ackQueue.splice(0, ackQueue.length - 500);
+    });
     //
     // Gönderim: aşağıdaki pumpOutbox() yalnız CRM kuyruğundan, send_enabled açıkken gönderir.
   } catch (e) {
@@ -341,15 +351,49 @@ function collect(s, m) {
   if (!jid.endsWith("@s.whatsapp.net")) return;
   const digits = jid.split("@")[0].split(":")[0].replace(/\D/g, "");
   if (digits.length < 8 || !m.message) return;
+  const inner = unwrap(m.message);
+  if (inner.reactionMessage?.key?.id) {
+    reactQueue.push({ wa_id: inner.reactionMessage.key.id, emoji: inner.reactionMessage.text || "", from_me: !!k.fromMe });
+    return;
+  }
   const c = contentOf(m.message);
   if (!c) return;
+  const ctx = Object.values(inner).find((v) => v && typeof v === "object" && v.contextInfo)?.contextInfo;
+  const qc = ctx?.quotedMessage ? contentOf(ctx.quotedMessage) : null;
   const ts = Number(m.messageTimestamp?.toString?.() ?? m.messageTimestamp) || Math.floor(Date.now() / 1000);
-  inbox.push({ wa_id: k.id, phone: `+${digits}`, from_me: !!k.fromMe, kind: c[0], body: String(c[1]).slice(0, 4000), push_name: k.fromMe ? null : (m.pushName || null), ts });
+  inbox.push({ wa_id: k.id, phone: `+${digits}`, from_me: !!k.fromMe, kind: c[0], body: String(c[1]).slice(0, 4000), push_name: k.fromMe ? null : (m.pushName || null), ts,
+    quoted_wa_id: ctx?.stanzaId || null, quoted_body: qc ? (qc[1] || ({ image: "📷", video: "🎬", audio: "🎤", document: "📄", sticker: "🙂" }[qc[0]] ?? "")).slice(0, 500) : null });
+  if (["image", "video", "audio", "document", "sticker"].includes(c[0])) mediaQueue.push({ m, s, wa_id: k.id, tries: 0 });
   if (inbox.length > 1000) inbox.splice(0, inbox.length - 1000);
+}
+const mediaQueue = [], reactQueue = [], ackQueue = [];
+const MEDIA_MAX = 16 * 1024 * 1024;
+function mediaInfo(msg) {
+  const x = unwrap(msg);
+  const part = x.imageMessage || x.videoMessage || x.audioMessage || x.documentMessage || x.stickerMessage || {};
+  return { mime: part.mimetype || "application/octet-stream", name: part.fileName || null, size: Number(part.fileLength?.toString?.() ?? part.fileLength ?? 0) };
+}
+async function pushMedia() {
+  for (let i = 0; i < 3 && mediaQueue.length; i++) {
+    const job = mediaQueue.shift();
+    try {
+      const info = mediaInfo(job.m.message);
+      if (info.size > MEDIA_MAX) continue;
+      const buf = await downloadMediaMessage(job.m, "buffer", {}, { logger: waLogger, reuploadRequest: job.s.updateMediaMessage });
+      if (!buf?.length || buf.length > MEDIA_MAX) continue;
+      const u = new URL(MEDIA_ENDPOINT);
+      u.searchParams.set("wa_id", job.wa_id); u.searchParams.set("mime", info.mime); if (info.name) u.searchParams.set("name", info.name);
+      const res = await fetch(u, { method: "POST", headers: { Authorization: `Bearer ${config.token}`, "Content-Type": "application/octet-stream" }, body: buf, signal: AbortSignal.timeout(60_000) });
+      if (res.status === 404 && job.tries < 5) { job.tries++; mediaQueue.push(job); }
+    } catch (e) {
+      if (job.tries < 3) { job.tries++; mediaQueue.push(job); }
+      log("warn", "medya kaydedilemedi:", e?.message || e);
+    }
+  }
 }
 let flushing = false;
 async function flushInbox() {
-  if (flushing || !inbox.length || !config) return;
+  if (flushing || !config || !(inbox.length || reactQueue.length || ackQueue.length || mediaQueue.length)) return;
   flushing = true;
   try {
     while (inbox.length) {
@@ -357,6 +401,9 @@ async function flushInbox() {
       await api({ action: "inbound", messages: batch });
       inbox.splice(0, batch.length);
     }
+    while (reactQueue.length) { await api({ action: "reaction", ...reactQueue[0] }); reactQueue.shift(); }
+    if (ackQueue.length) { const a = ackQueue.splice(0, 50); await api({ action: "acks", acks: a }); }
+    await pushMedia();
   } catch (e) { log("warn", "sohbet kaydedilemedi:", e?.message || e); }
   finally { flushing = false; }
 }
@@ -390,8 +437,23 @@ async function pumpOutbox() {
         if (m.del) {
           // Daha önce gönderilen mesajı herkesten sil
           await sock.sendMessage(hit.jid, { delete: { remoteJid: hit.jid, fromMe: true, id: String(m.del) } });
+        } else if (m.react) {
+          await sock.sendMessage(hit.jid, { react: { text: String(m.react.emoji || ""), key: { remoteJid: hit.jid, fromMe: !!m.react.fromMe, id: String(m.react.id) } } });
         } else {
-          const sent = await sock.sendMessage(hit.jid, { text: String(m.body) });
+          let content = { text: String(m.body) };
+          if (m.media) {
+            const u = new URL(MEDIA_ENDPOINT); u.searchParams.set("path", m.media.path);
+            const res = await fetch(u, { headers: { Authorization: `Bearer ${config.token}` }, signal: AbortSignal.timeout(60_000) });
+            if (!res.ok) throw new Error(`dosya alınamadı (HTTP ${res.status})`);
+            const buf = Buffer.from(await res.arrayBuffer());
+            const mt = String(m.media.mime), cap = String(m.body || "") || undefined;
+            content = mt.startsWith("image/") ? { image: buf, caption: cap, mimetype: mt }
+              : mt.startsWith("video/") ? { video: buf, caption: cap, mimetype: mt }
+              : mt.startsWith("audio/") ? { audio: buf, mimetype: mt }
+              : { document: buf, mimetype: mt, fileName: String(m.media.name || "dosya"), caption: cap };
+          }
+          const opts = m.quoted ? { quoted: { key: { remoteJid: hit.jid, fromMe: !!m.quoted.fromMe, id: String(m.quoted.id) }, message: { conversation: String(m.quoted.body || "") } } } : undefined;
+          const sent = await sock.sendMessage(hit.jid, content, opts);
           waId = sent?.key?.id ?? null;
         }
         ok = true;
