@@ -8,9 +8,9 @@ import { ReviewForm } from "./review-form";
 export const metadata: Metadata = { title: "Bamboo Beauty Lifes", robots: { index: false, follow: false } };
 
 const TXT = {
-  tr: { hi: "Merhaba {ad}", ask: "Ziyaretiniz nasıldı?", sub: "Değerlendirmeniz bizim için çok değerli. 30 saniye sürer." },
-  en: { hi: "Hello {ad}", ask: "How was your visit?", sub: "Your feedback means a lot to us. It takes 30 seconds." },
-  ru: { hi: "Здравствуйте, {ad}", ask: "Как прошёл ваш визит?", sub: "Ваш отзыв очень важен для нас. Это займёт 30 секунд." },
+  tr: { hi: "Merhaba {ad}", ask: "Ziyaretiniz nasıldı?", sub: "Bir yıldıza dokunmanız yeterli." },
+  en: { hi: "Hello {ad}", ask: "How was your visit?", sub: "Just tap a star." },
+  ru: { hi: "Здравствуйте, {ad}", ask: "Как прошёл ваш визит?", sub: "Просто нажмите на звезду." },
 };
 
 export default async function ReviewPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
