@@ -19,11 +19,13 @@ const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 // Kayıttan sonra 1 dk düzenleme payı; zamanlayıcı 20 sn'de bir. Gönderimde her mesaj arası en az 30 sn, toplu tebrik 1,5–2 dk (bridge route)
 const EDIT_GRACE = MIN;
 // Yeni yorum isteği kuralı (ayda bir, ödemeden 1 saat sonra) bu andan sonraki ödemelere uygulanır; öncekilere gönderilmez
+// Personel bildirimi bu andan sonra açılan randevular için
+const STAFF_NOTIFY_FROM = Date.parse("2026-12-23T08:40:00Z");
 const THANKS_RULE_FROM = Date.parse("2026-12-22T16:50:00Z");
 type Db = ReturnType<typeof createAdminClient>;
 type Cust = { id: string; first_name: string | null; last_name: string | null; phone: string | null; locale: string | null; nationality: string | null; is_blocked: boolean | null; gender?: string | null; birth_date?: string | null };
-type Item = { starts_at: string; ends_at: string | null; status: string; service_name: string; service: { name_en: string | null; name_ru: string | null } | null; staff: { full_name: string } | null };
-type Visit = { id: string; status: string; source: string | null; created_at: string; updated_at: string; import_ref: string | null; remind_offsets: number[] | null; review_request: string | null; review_token: string | null; customer: Cust | null; items: Item[] };
+type Item = { starts_at: string; ends_at: string | null; status: string; service_name: string; service: { name_en: string | null; name_ru: string | null } | null; staff: { id: string; full_name: string; phone: string | null } | null };
+type Visit = { id: string; status: string; source: string | null; created_by: string | null; created_at: string; updated_at: string; import_ref: string | null; remind_offsets: number[] | null; review_request: string | null; review_token: string | null; customer: Cust | null; items: Item[] };
 
 const istHour = (d: Date) => Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/Istanbul" }).format(d));
 const istMD = (d: Date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(d).slice(5);
@@ -79,7 +81,7 @@ async function run(db: Db) {
 
   // Son 3 gün ile önümüzdeki 2 gün arası ziyaretler
   const from = new Date(t - 3 * DAY).toISOString().slice(0, 10), to = new Date(t + 2 * DAY).toISOString().slice(0, 10);
-  const SEL = "id, status, source, created_at, updated_at, import_ref, remind_offsets, review_request, review_token, customer:customers(id, first_name, last_name, phone, locale, nationality, is_blocked, gender), items:visit_items(starts_at, ends_at, status, service_name, service:services(name_en, name_ru), staff:staff!visit_items_staff_id_fkey(full_name))";
+  const SEL = "id, status, source, created_by, created_at, updated_at, import_ref, remind_offsets, review_request, review_token, customer:customers(id, first_name, last_name, phone, locale, nationality, is_blocked, gender), items:visit_items(starts_at, ends_at, status, service_name, service:services(name_en, name_ru), staff:staff!visit_items_staff_id_fkey(id, full_name, phone))";
   const { data: near } = await db.from("visits").select(SEL).gte("visit_date", from).lte("visit_date", to);
   // İleri tarihli randevular: son 6 saatte oluşturulan ya da değiştirilenler de taranır
   // (yoksa 3+ gün sonraya alınan/oluşturulan randevunun "oluşturuldu" ve "saat değişti" mesajı gitmiyordu)
@@ -87,7 +89,7 @@ async function run(db: Db) {
   const { data: far } = await db.from("visits").select(SEL).gt("visit_date", to).or(`created_at.gte.${recent},updated_at.gte.${recent}`);
   const vs = [...(near ?? []), ...(far ?? [])];
 
-  const out: { dedupe_key: string; to_phone: string; body: string; kind: string; visit_id: string | null; customer_id: string; meta_start?: string | null }[] = [];
+  const out: { dedupe_key: string; to_phone: string; body: string; kind: string; visit_id: string | null; customer_id: string | null; meta_start?: string | null }[] = [];
   const add = (key: string, kind: MsgKind, c: Cust, visitId: string | null, f: (loc: MsgLocale) => Omit<Fill, "ad" | "salon">, metaStart: string | null = null) => {
     const phone = normalizePhone(c.phone ?? "");
     if (!/^\+\d{10,15}$/.test(phone) || c.is_blocked) return;
@@ -128,6 +130,14 @@ async function run(db: Db) {
     for (const r of sent ?? []) if (r.visit_id && r.meta_start) notified.set(r.visit_id, r.meta_start);
   }
 
+  // Randevuyu açan kullanıcının personel kaydı (kendi açtığı randevu için personele bildirim gitmez)
+  const creators = [...new Set((vs ?? []).map((v) => (v as unknown as Visit).created_by).filter(Boolean))] as string[];
+  const creatorStaff = new Map<string, string | null>();
+  if (creators.length) {
+    const { data: pr } = await db.from("profiles").select("id, staff_id").in("id", creators);
+    for (const r of pr ?? []) creatorStaff.set(r.id, r.staff_id);
+  }
+
   for (const raw of vs ?? []) {
     const v = raw as unknown as Visit;
     const c = v.customer;
@@ -142,6 +152,17 @@ async function run(db: Db) {
       // Randevu oluşturuldu (online gelenler hariç; içe aktarılanlar hariç; 1 dk düzenleme payı)
       if (v.source !== "online" && !v.import_ref && created >= since && t - created >= EDIT_GRACE && t - created < 6 * HOUR && start > t)
         add(`created:${v.id}`, "created", c, v.id, fieldsFor(active), new Date(start).toISOString());
+      // Personele "yeni randevu" bildirimi (her hizmet veren kişiye bir kez; kendi açtığı randevu hariç)
+      if (!v.import_ref && created >= since && created >= STAFF_NOTIFY_FROM && t - created >= EDIT_GRACE && t - created < 6 * HOUR && start > t) {
+        const byStaff = new Map<string, Item[]>();
+        for (const i of active) if (i.staff?.id && i.staff.id !== creatorStaff.get(v.created_by ?? "")) byStaff.set(i.staff.id, [...(byStaff.get(i.staff.id) ?? []), i]);
+        for (const [sid, its] of byStaff) {
+          const ph = normalizePhone(its[0].staff?.phone ?? "");
+          if (!/^\+\d{10,15}$/.test(ph)) continue;
+          const body = [`📅 Yeni randevu`, ``, `✨ ${fmtForLocale(its[0].starts_at, "tr")}, saat ${fmtTime(its[0].starts_at)}`, `✨ ${`${c.first_name} ${c.last_name}`.trim()}`, `✨ ${its.map((i) => i.service_name).join(", ")}`, ``, `Bamboo Beauty Lifes 🌿`].join("\n");
+          out.push({ dedupe_key: `staff_new:${v.id}:${sid}`, to_phone: ph, body, kind: "staff_new" as MsgKind, visit_id: v.id, customer_id: null, meta_start: null });
+        }
+      }
       // Saat değişti: daha önce bildirilen saatten farklıysa (1 dk düzenleme payı)
       const prev = notified.get(v.id);
       if (prev && new Date(prev).getTime() !== start && start > t && updated >= since && t - updated >= EDIT_GRACE)
