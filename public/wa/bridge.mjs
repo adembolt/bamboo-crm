@@ -18,7 +18,7 @@ import os from "node:os";
 import path from "node:path";
 import makeWASocket, { useMultiFileAuthState as loadMultiFileAuthState, DisconnectReason, Browsers, fetchLatestBaileysVersion } from "baileys";
 
-const BRIDGE_VERSION = "1.2.0";
+const BRIDGE_VERSION = "1.3.0";
 const HOME = process.env.BAMBOO_WA_HOME || path.join(os.homedir(), "BambooWhatsApp");
 const AUTH_DIR = path.join(HOME, "auth");
 const LOG_FILE = path.join(HOME, "bridge.log");
@@ -387,8 +387,13 @@ async function pumpOutbox() {
         if (digits.length < 10) throw new Error("geçersiz numara");
         const [hit] = (await sock.onWhatsApp(digits)) ?? [];
         if (!hit?.exists) throw new Error("bu numarada WhatsApp yok");
-        const sent = await sock.sendMessage(hit.jid, { text: String(m.body) });
-        waId = sent?.key?.id ?? null;
+        if (m.del) {
+          // Daha önce gönderilen mesajı herkesten sil
+          await sock.sendMessage(hit.jid, { delete: { remoteJid: hit.jid, fromMe: true, id: String(m.del) } });
+        } else {
+          const sent = await sock.sendMessage(hit.jid, { text: String(m.body) });
+          waId = sent?.key?.id ?? null;
+        }
         ok = true;
         log("info", `gönderildi → +${digits.slice(0, 4)}…${digits.slice(-2)} (${m.id.slice(0, 8)})`);
       } catch (e) {

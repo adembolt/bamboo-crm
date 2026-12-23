@@ -40,7 +40,7 @@ async function claimOutbox(db: Db) {
   // Numara engellenmesin: HER mesaj arasında en az 30 sn boşluk. Randevu mesajları sıranın önüne geçer;
   // toplu tebrikler kaldığı yerden, önceki mesajdan 1,5–2 dk sonra devam eder.
   // Elle yazılan sohbet cevapları (CRM WhatsApp sayfası) bekletilmez, sıranın en önüne geçer
-  const { data: manual } = await db.from("wa_outbox").select("id, to_phone, body").eq("status", "queued").eq("kind", "manual").order("created_at").limit(3);
+  const { data: manual } = await db.from("wa_outbox").select("id, to_phone, body, kind").eq("status", "queued").in("kind", ["manual", "wa_delete"]).order("created_at").limit(3);
   if (manual?.length) return json({ enabled: true, messages: await claimRows(db, manual) });
   const { data: last } = await db.from("wa_outbox").select("sent_at").not("sent_at", "is", null).order("sent_at", { ascending: false }).limit(1);
   const since = Date.now() - (last?.[0]?.sent_at ? new Date(last[0].sent_at).getTime() : 0);
@@ -54,11 +54,12 @@ async function claimOutbox(db: Db) {
   return json({ enabled: true, messages: await claimRows(db, q ?? []) });
 }
 
-async function claimRows(db: Db, rows: { id: string; to_phone: string; body: string }[]) {
-  const out: { id: string; to: string; body: string }[] = [];
+async function claimRows(db: Db, rows: { id: string; to_phone: string; body: string; kind?: string | null }[]) {
+  const out: { id: string; to: string; body: string; del?: string }[] = [];
   for (const m of rows) {
     const { data: got } = await db.from("wa_outbox").update({ status: "sending" }).eq("id", m.id).eq("status", "queued").select("id");
-    if (got?.length) out.push({ id: m.id, to: m.to_phone, body: m.body });
+    // "wa_delete": gövde, herkesten silinecek mesajın WhatsApp kimliğidir (köprü 1.3.0+)
+    if (got?.length) out.push(m.kind === "wa_delete" ? { id: m.id, to: m.to_phone, body: "", del: m.body } : { id: m.id, to: m.to_phone, body: m.body });
   }
   return out;
 }
@@ -93,6 +94,10 @@ async function outboxResult(db: Db, b: Record<string, unknown>) {
   const { data: m } = await db.from("wa_outbox").update(ok
     ? { status: "sent", sent_at: new Date().toISOString(), error: null }
     : { status: "failed", error: str(b.error, 300) ?? "hata" }).eq("id", id).eq("status", "sending").select("customer_id, visit_id, kind, body").maybeSingle();
+  if (ok && m?.kind === "wa_delete") {
+    await db.from("wa_messages").update({ body: "🚫 Bu mesaj silindi", kind: "other" }).eq("wa_id", String(m.body));
+    return json({ ok: true });
+  }
   if (ok && m) await db.from("message_log").insert({ customer_id: m.customer_id, visit_id: m.visit_id, kind: m.kind ?? "wa", body: String(m.body).slice(0, 2000) });
   // Sohbet sayfasında görünsün: gönderilen mesajı kaydet (köprünün bildirdiği WhatsApp kimliğiyle)
   const waId = str(b.wa_id, 128), to = str(b.to, 20);
