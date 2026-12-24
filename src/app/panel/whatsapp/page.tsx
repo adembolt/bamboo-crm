@@ -23,7 +23,7 @@ export default async function WhatsAppPage({ searchParams }: { searchParams: Pro
   const nameOf = new Map((custs ?? []).map((c) => [c.id, `${c.first_name} ${c.last_name}`.trim()]));
   const rows: ChatRow[] = (chats ?? []).map((c) => ({
     phone: c.phone, name: (c.customer_id && nameOf.get(c.customer_id)) || c.push_name || c.phone, isCustomer: !!c.customer_id,
-    last: c.last_body, lastKind: c.last_kind, lastFromMe: c.last_from_me, lastTs: c.last_ts, unread: c.unread,
+    last: c.last_body, lastKind: c.last_kind, lastFromMe: c.last_from_me, lastAck: c.last_ack ?? 0, lastTs: c.last_ts, unread: c.unread,
   }));
 
   let msgs: Msg[] = [], peer: Peer | null = null;
