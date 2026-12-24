@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { normalizeLang, t, LANGS } from "@/lib/booking/i18n";
 import { BookingWizard } from "./booking-wizard";
 import { BambooLogo } from "@/components/logo";
+import { FestiveBackdrop, FestiveGreeting } from "@/components/booking-festive";
 
 export const metadata: Metadata = {
   title: "Online Randevu · Bamboo Beauty Lifes",
@@ -36,7 +37,8 @@ export default async function BookingPage({ searchParams }: PageProps<"/randevu"
   const wa = settings?.whatsapp_number?.replace(/\D/g, "") ?? "";
 
   return (
-    <main className="flex-1 px-4 py-6 md:py-10" lang={lang}>
+    <main className="rv-page flex-1 px-4 py-6 md:py-10" lang={lang}>
+      <FestiveBackdrop />
       <div className="max-w-2xl mx-auto grid gap-5">
         <header className="flex items-center gap-3">
           <BambooLogo size={52} />
@@ -50,6 +52,8 @@ export default async function BookingPage({ searchParams }: PageProps<"/randevu"
             ))}
           </nav>
         </header>
+
+        <FestiveGreeting lang={lang} />
 
         {(deals ?? []).length > 0 && (
           <section className="grid gap-2" aria-label="Kampanyalar">
