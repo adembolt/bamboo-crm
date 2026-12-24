@@ -159,3 +159,34 @@ html[data-yilbasi] .brand-card .brand-head { grid-auto-flow: column; gap: 10px; 
 html[data-yilbasi] .brand-card .brand-head > :first-child { width: 56px !important; height: 56px !important; }
 html[data-yilbasi] .brand-card .brand-head > :first-child img { width: 78% !important; height: auto !important; }
 html[data-yilbasi] .brand-card .brand-head .text-xl { font-size: 1rem; }
+
+/* ---------- Online randevu: Noel ve yılbaşı süsü (booking-festive.tsx, 15 Ara – 7 Oca) ---------- */
+.rv-festive, .rv-festive * { pointer-events: none; }
+.rv-festive { position: fixed; inset: 0; z-index: 0; overflow: hidden; }
+main.rv-page { position: relative; z-index: 1; }
+.rv-glow { position: absolute; inset: 0; background:
+  radial-gradient(600px 420px at 8% 92%, rgba(255, 196, 90, .14), transparent 70%),
+  radial-gradient(520px 380px at 92% 88%, rgba(255, 196, 90, .12), transparent 70%),
+  radial-gradient(700px 300px at 50% -6%, rgba(220, 60, 60, .10), transparent 70%); }
+.rv-lights { position: absolute; top: 0; left: 0; right: 0; height: 16px; display: flex; justify-content: space-between; padding: 0 10px; }
+.rv-lights::before { content: ""; position: absolute; left: 0; right: 0; top: 3px; height: 2px; background: repeating-linear-gradient(90deg, #2d3a2e 0 12px, #3c4d3e 12px 24px); opacity: .9; }
+.rv-lights span { position: relative; width: 8px; height: 11px; margin-top: 4px; border-radius: 50% 50% 45% 45%; box-shadow: 0 0 8px currentColor; animation: yilbasi-blink 2.1s ease-in-out infinite; }
+.rv-bauble { position: absolute; top: 0; display: grid; justify-items: center; transform-origin: top center; animation: rv-swing 4.5s ease-in-out infinite; }
+.rv-bauble-string { display: block; width: 1px; background: linear-gradient(#d2ae6f, #8a6d3b); }
+.rv-bauble-cap { display: block; width: 8px; height: 6px; border-radius: 2px; background: linear-gradient(#f3d58f, #a8854a); margin-bottom: -1px; }
+.rv-bauble-ball { display: block; border-radius: 50%; }
+@keyframes rv-swing { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+.rv-tree { position: absolute; bottom: 0; filter: brightness(1.08) saturate(1.1) drop-shadow(rgba(255, 214, 120, .55) 0 0 16px) drop-shadow(rgba(255, 190, 80, .3) 0 0 36px); animation: xt-shimmer 3.2s ease-in-out infinite; }
+.rv-tree-left { left: max(8px, calc(50% - 360px - 330px)); }
+.rv-tree-right { right: max(8px, calc(50% - 360px - 260px)); }
+.rv-snow { position: absolute; inset: 0; }
+.rv-snow span { position: absolute; top: -24px; color: #b9d4f0; text-shadow: 0 0 3px rgba(255,255,255,.9); animation: yilbasi-fall linear infinite; }
+.rv-greet { display: flex; align-items: center; gap: 12px; border-radius: 16px; padding: 12px 16px; color: #fff8ec;
+  background: linear-gradient(120deg, #7f1d1d 0%, #9b2c2c 35%, #14532d 100%); border: 1px solid #d2ae6f; box-shadow: 0 6px 24px rgba(155, 44, 44, .25), inset 0 0 0 1px rgba(255,255,255,.06); }
+.rv-greet-icon { font-size: 28px; line-height: 1; filter: drop-shadow(0 0 8px rgba(255, 214, 120, .6)); }
+/* Ağaçlar ve toplar yalnız formun yanında boş alan varsa */
+@media (max-width: 1279px) { .rv-tree, .rv-bauble { display: none; } }
+@media (max-width: 767px) { .rv-snow span:nth-child(n+11) { display: none; } }
+@media (prefers-reduced-motion: reduce) { .rv-snow { display: none; } .rv-bauble, .rv-lights span, .rv-tree { animation: none; } }
+@media print { .rv-festive, .rv-greet { display: none !important; } }
+.rv-page > div:not(.rv-festive) { position: relative; z-index: 1; }
