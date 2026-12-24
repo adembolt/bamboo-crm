@@ -242,7 +242,7 @@ export type Database = {
     };
     Views: {
       customer_list: { Row: { id: string; first_name: string; last_name: string; phone: string; tags: string[]; locale: string; no_show_count: number; is_blocked: boolean; balance: number; loyalty_points: number; birth_date: string | null; created_at: string; consent_marketing: boolean; source: string; last_visit: string | null; next_visit: string | null; visits: number; spent: number; packages: number; bday_in: number | null }; Relationships: [] };
-      wa_chat_list: { Row: { phone: string; last_body: string; last_kind: string; last_from_me: boolean; last_ts: string; customer_id: string | null; push_name: string | null; unread: number }; Relationships: [] };
+      wa_chat_list: { Row: { phone: string; last_body: string; last_kind: string; last_from_me: boolean; last_ts: string; customer_id: string | null; push_name: string | null; unread: number; last_ack: number }; Relationships: [] };
       visit_totals: { Row: { visit_id: string; customer_id: string | null; visit_date: string; item_count: number; subtotal: number; total: number }; Relationships: [] };
     };
     Functions: {

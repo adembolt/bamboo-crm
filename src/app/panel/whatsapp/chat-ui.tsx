@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useT } from "@/lib/i18n/client";
 import { markChatRead } from "./actions";
 
-export type ChatRow = { phone: string; name: string; isCustomer: boolean; last: string; lastKind: string; lastFromMe: boolean; lastTs: string; unread: number };
+export type ChatRow = { phone: string; name: string; isCustomer: boolean; last: string; lastKind: string; lastFromMe: boolean; lastAck: number; lastTs: string; unread: number };
 export type Msg = {
   id: string; waId: string | null; fromMe: boolean; body: string; kind: string; ts: string;
   hasMedia: boolean; mime: string | null; fileName: string | null; ack: number; quoted: string | null; reactions: Record<string, string>;
@@ -25,13 +25,17 @@ function listTime(iso: string) {
 }
 const dayLabel = (iso: string) => new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", weekday: "long", timeZone: tz }).format(new Date(iso));
 
+/* WhatsApp'taki gibi: ✓ gönderildi · gri ✓✓ telefona ulaştı · mavi ✓✓ okundu */
+function TickMark({ ack, pending }: { ack: number; pending?: "sending" | "failed" }) {
+  const base = "inline-block ml-1 align-[-1px] text-[13px] font-bold leading-none tracking-[-3px] pr-[3px]";
+  if (pending === "failed") return <span className={`${base} text-[#e5484d] tracking-normal`} title="Gönderilemedi">!</span>;
+  if (pending) return <span className={`${base} tracking-normal text-[11px]`} title="Gönderiliyor">🕓</span>;
+  if (ack >= 4) return <span className={`${base} text-[#34b7f1]`} title="Okundu">✓✓</span>;
+  if (ack >= 3) return <span className={`${base} text-[#8696a0]`} title="Telefona ulaştı">✓✓</span>;
+  return <span className={`${base} text-[#8696a0]`} title="Gönderildi">✓</span>;
+}
 function Ticks({ m }: { m: Msg }) {
-  if (!m.fromMe) return null;
-  if (m.pending === "failed") return <span className="text-[#e5484d]"> !</span>;
-  if (m.pending) return <span> 🕓</span>;
-  if (m.ack >= 4) return <span className="text-[#53bdeb]"> ✓✓</span>;
-  if (m.ack >= 3) return <span> ✓✓</span>;
-  return <span> ✓</span>;
+  return m.fromMe ? <TickMark ack={m.ack} pending={m.pending} /> : null;
 }
 
 function Media({ m }: { m: Msg }) {
@@ -121,7 +125,7 @@ export function ChatUI({ rows, sel, msgs, peer }: { rows: ChatRow[]; sel: string
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline gap-2"><b className="truncate text-sm">{r.name}</b><span className={`ml-auto text-[11px] ${r.unread ? "text-[#1fa855] font-bold" : "text-muted"}`}>{listTime(r.lastTs)}</span></span>
                 <span className="flex items-center gap-2">
-                  <span className="truncate text-xs text-muted flex-1">{r.lastFromMe ? "✓ " : ""}{r.last || t(KIND_LABEL[r.lastKind] ?? "")}</span>
+                  <span className="truncate text-xs text-muted flex-1">{r.lastFromMe && <TickMark ack={r.lastAck} />}{r.lastFromMe ? " " : ""}{r.last || t(KIND_LABEL[r.lastKind] ?? "")}</span>
                   {r.unread > 0 && <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#25d366] text-white text-[10px] font-bold grid place-items-center">{r.unread}</span>}
                 </span>
               </span>
