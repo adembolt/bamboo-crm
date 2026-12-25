@@ -19,7 +19,7 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import makeWASocket, { useMultiFileAuthState as loadMultiFileAuthState, DisconnectReason, Browsers, fetchLatestBaileysVersion, downloadMediaMessage } from "baileys";
 
-const BRIDGE_VERSION = "1.5.0";
+const BRIDGE_VERSION = "1.6.0";
 const HOME = process.env.BAMBOO_WA_HOME || path.join(os.homedir(), "BambooWhatsApp");
 const AUTH_DIR = path.join(HOME, "auth");
 const LOG_FILE = path.join(HOME, "bridge.log");
@@ -490,6 +490,13 @@ async function pumpOutbox() {
         if (m.del) {
           // Daha önce gönderilen mesajı herkesten sil
           await sock.sendMessage(hit.jid, { delete: { remoteJid: hit.jid, fromMe: true, id: String(m.del) } });
+        } else if (m.location) {
+          // Salonun konumu: önce WhatsApp konum kartı, sonra Google Maps bağlantısı
+          const L = m.location;
+          await sock.sendMessage(hit.jid, { location: { degreesLatitude: Number(L.lat), degreesLongitude: Number(L.lng), name: String(L.name || ""), address: String(L.address || "") } });
+          await sleep(1_500);
+          const sent = await sock.sendMessage(hit.jid, { text: String(m.body) });
+          waId = sent?.key?.id ?? null;
         } else if (m.edit) {
           // Salonun gönderdiği yazıyı düzenle (WhatsApp: 15 dk içinde)
           const sent = await sock.sendMessage(hit.jid, { text: String(m.edit.text), edit: { remoteJid: hit.jid, fromMe: true, id: String(m.edit.id) } });

@@ -3,6 +3,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/server";
 import type { WaBridge, WaState } from "@/lib/database.types";
 import { runScheduler } from "@/lib/wa-scheduler";
+import { SALON_LOCATION } from "@/lib/salon-location";
 
 /* Salondaki Mac'te çalışan WhatsApp köprüsünün (public/wa/bridge.mjs) tek uç noktası.
    Kimlik: "Authorization: Bearer <kurulum kodu>" → sha256(kod) == wa_bridge.token_hash.
@@ -40,7 +41,7 @@ async function claimOutbox(db: Db) {
   // Numara engellenmesin: HER mesaj arasında en az 30 sn boşluk. Randevu mesajları sıranın önüne geçer;
   // toplu tebrikler kaldığı yerden, önceki mesajdan 1,5–2 dk sonra devam eder.
   // Elle yazılan sohbet cevapları (CRM WhatsApp sayfası) bekletilmez, sıranın en önüne geçer
-  const { data: manual } = await db.from("wa_outbox").select("id, to_phone, body, kind, media_path, media_mime, media_name, quoted_wa_id, ptt").eq("status", "queued").in("kind", ["manual", "wa_delete", "wa_react", "wa_edit"]).order("created_at").limit(3);
+  const { data: manual } = await db.from("wa_outbox").select("id, to_phone, body, kind, media_path, media_mime, media_name, quoted_wa_id, ptt").eq("status", "queued").in("kind", ["manual", "wa_delete", "wa_react", "wa_edit", "wa_location"]).order("created_at").limit(3);
   if (manual?.length) return json({ enabled: true, messages: await claimRows(db, manual) });
   const { data: last } = await db.from("wa_outbox").select("sent_at").not("sent_at", "is", null).order("sent_at", { ascending: false }).limit(1);
   const since = Date.now() - (last?.[0]?.sent_at ? new Date(last[0].sent_at).getTime() : 0);
@@ -55,7 +56,7 @@ async function claimOutbox(db: Db) {
 }
 
 type OutRow = { id: string; to_phone: string; body: string; kind?: string | null; media_path?: string | null; media_mime?: string | null; media_name?: string | null; quoted_wa_id?: string | null; ptt?: boolean | null };
-type Claimed = { id: string; to: string; body: string; del?: string; edit?: { id: string; text: string }; media?: { path: string; mime: string; name: string; ptt?: boolean }; quoted?: { id: string; fromMe: boolean; body: string }; react?: { id: string; fromMe: boolean; emoji: string } };
+type Claimed = { id: string; to: string; body: string; del?: string; location?: { lat: number; lng: number; name: string; address: string }; edit?: { id: string; text: string }; media?: { path: string; mime: string; name: string; ptt?: boolean }; quoted?: { id: string; fromMe: boolean; body: string }; react?: { id: string; fromMe: boolean; emoji: string } };
 async function claimRows(db: Db, rows: OutRow[]) {
   const out: Claimed[] = [];
   for (const m of rows) {
@@ -67,6 +68,7 @@ async function claimRows(db: Db, rows: OutRow[]) {
     if (m.quoted_wa_id) ({ data: q } = await db.from("wa_messages").select("wa_id, from_me, body").eq("wa_id", m.quoted_wa_id).maybeSingle());
     // "wa_edit": gövde yeni metin, quoted_wa_id düzenlenecek mesaj (köprü 1.5.0+)
     if (m.kind === "wa_edit") { if (m.quoted_wa_id) out.push({ id: m.id, to: m.to_phone, body: "", edit: { id: m.quoted_wa_id, text: m.body } }); else await db.from("wa_outbox").update({ status: "failed", error: "mesaj yok" }).eq("id", m.id); continue; }
+    if (m.kind === "wa_location") { out.push({ id: m.id, to: m.to_phone, body: m.body, location: { lat: SALON_LOCATION.lat, lng: SALON_LOCATION.lng, name: SALON_LOCATION.name, address: SALON_LOCATION.address } }); continue; }
     if (m.kind === "wa_react") { if (q) out.push({ id: m.id, to: m.to_phone, body: "", react: { id: q.wa_id, fromMe: q.from_me, emoji: m.body } }); else await db.from("wa_outbox").update({ status: "failed", error: "mesaj yok" }).eq("id", m.id); continue; }
     out.push({
       id: m.id, to: m.to_phone, body: m.body,

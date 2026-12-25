@@ -3,6 +3,7 @@ import { requireSession } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { normalizePhone } from "@/lib/format";
 import { extOf, MEDIA_MAX } from "@/lib/wa-bridge-auth";
+import { SALON_LOCATION_TEXT } from "@/lib/salon-location";
 
 /* CRM WhatsApp sayfasından gönderim: yazı, dosya (fotoğraf/video/ses/belge), sesli mesaj, alıntılı cevap, tepki, düzenleme, silme.
    Hepsi kuyruğa girer; köprü elle yazılanları bekletmeden gönderir. */
@@ -19,6 +20,14 @@ export async function POST(req: Request) {
   const { data: c } = await db.from("customers").select("id").eq("phone", to).limit(1).maybeSingle();
   const base = { to_phone: to, customer_id: c?.id ?? null, created_by: user.id };
   const target = String(fd.get("target") ?? "").slice(0, 128);
+
+  if (action === "location") {
+    // Salonun konumu: WhatsApp konum kartı + altında Google Maps bağlantısı (köprü 1.6.0+)
+    const { error } = await db.from("wa_outbox").insert({ ...base, kind: "wa_location", body: SALON_LOCATION_TEXT });
+    if (error) return Response.json({ ok: false, error: error.message });
+    await db.from("wa_chat_reads").upsert({ phone: to, read_at: new Date().toISOString() }, { onConflict: "phone" });
+    return Response.json({ ok: true });
+  }
 
   if (action === "edit") {
     // WhatsApp yalnız salonun kendi yazı mesajını, gönderdikten sonra 15 dk içinde düzenletir
