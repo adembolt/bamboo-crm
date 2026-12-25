@@ -106,7 +106,7 @@ export type CashAccount = { id: string; name: string; kind: "cash" | "bank"; ope
 export type CashAdjustment = { id: string; account_id: string; adj_date: string; amount: number; note: string; created_by: string | null; created_at: string };
 export type SyncRun = { id: string; source: string; started_at: string; finished_at: string | null; range_from: string | null; range_to: string | null; report: Record<string, unknown>; ok: boolean };
 
-export type GiftCard = { id: string; template_id: string | null; code: string; initial_amount: number; balance: number; buyer_name: string; customer_id: string | null; sale_id: string | null; expires_at: string | null; notes: string; created_by: string | null; created_at: string };
+export type GiftCard = { id: string; template_id: string | null; code: string; initial_amount: number; balance: number; buyer_name: string; customer_id: string | null; sale_id: string | null; expires_at: string | null; notes: string; created_by: string | null; created_at: string; min_spend?: number | null; campaign?: string | null; single_use?: boolean };
 export type GiftCardUse = { id: string; gift_card_id: string; sale_id: string | null; amount: number; created_at: string };
 export type Product = {
   id: string; name: string; brand: string; category: string; barcode: string; unit: string; sale_price: number; cost_price: number;
