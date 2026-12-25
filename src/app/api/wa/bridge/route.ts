@@ -49,7 +49,7 @@ async function claimOutbox(db: Db) {
   // Toplu tebrik: yalnız 10:00–20:00 arası, 1,5–2 dk düzensiz aralıkla (insan gibi)
   const hr = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/Istanbul" }).format(new Date()));
   if (!q?.length && hr >= 10 && hr < 20 && since > GAP_BULK + Math.random() * 30_000) {
-    ({ data: q } = await db.from("wa_outbox").select("id, to_phone, body").eq("status", "queued").like("kind", "holiday_%").order("created_at").limit(1));
+    ({ data: q } = await db.from("wa_outbox").select("id, to_phone, body, kind, media_path, media_mime, media_name").eq("status", "queued").like("kind", "holiday_%").order("created_at").limit(1));
   }
   return json({ enabled: true, messages: await claimRows(db, q ?? []) });
 }
