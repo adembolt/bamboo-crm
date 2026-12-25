@@ -55,7 +55,7 @@ export async function closeVisit(input: CloseVisitInput) {
   });
   // Hediye çeki / puan ödemeleri: bakiye kontrolü
   const gcPays = input.payments.filter((p) => p.method === "gift_card" && Number(p.amount) > 0);
-  const { data: cards } = gcPays.length ? await supabase.from("gift_cards").select("id, code, balance, expires_at").in("code", gcPays.map((p) => String(p.ref ?? "").trim().toUpperCase())) : { data: [] };
+  const { data: cards } = gcPays.length ? await supabase.from("gift_cards").select("id, code, balance, expires_at, min_spend, single_use, campaign").in("code", gcPays.map((p) => String(p.ref ?? "").trim().toUpperCase())) : { data: [] };
   for (const p of gcPays) {
     const c = cards?.find((x) => x.code === String(p.ref ?? "").trim().toUpperCase());
     if (!c) return { ok: false as const, error: t("Hediye çeki bulunamadı: {code}", { code: p.ref ?? "" }) };
@@ -79,6 +79,11 @@ export async function closeVisit(input: CloseVisitInput) {
   const discount = Math.round(svcSubtotal * (Math.max(0, Math.min(100, input.discountPercent)) / 100) * 100) / 100;
   const subtotal = svcSubtotal + prodTotal;
   const total = Math.round((subtotal - discount) * 100) / 100;
+  // Kampanya çeki: en az hizmet harcaması şartı
+  for (const p of gcPays) {
+    const c = cards?.find((x) => x.code === String(p.ref ?? "").trim().toUpperCase());
+    if (c?.min_spend && svcSubtotal + 0.5 < Number(c.min_spend)) return { ok: false as const, error: t("{code} çeki en az {min} ₺ hizmet harcamasında geçerli (şu an {n} ₺).", { code: c.code, min: Number(c.min_spend), n: svcSubtotal }) };
+  }
   const paid = input.payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
   if (Math.abs(paid - total) > 0.5) return { ok: false as const, error: t("Ödeme toplamı ({paid}) tutarla ({total}) eşleşmiyor.", { paid, total }) };
   const maxPointPay = Math.floor(total * Number(settings?.loyalty_max_pay_percent ?? 100) / 100);
@@ -108,7 +113,8 @@ export async function closeVisit(input: CloseVisitInput) {
   // Hediye çeki bakiyesi
   for (const p of gcPays) {
     const c = cards!.find((x) => x.code === String(p.ref ?? "").trim().toUpperCase())!;
-    await supabase.from("gift_cards").update({ balance: Number(c.balance) - Number(p.amount) }).eq("id", c.id);
+    // Tek kullanımlık kampanya çeki: kullanılınca kalan bakiye de kapanır
+    await supabase.from("gift_cards").update({ balance: c.single_use ? 0 : Number(c.balance) - Number(p.amount) }).eq("id", c.id);
     await supabase.from("gift_card_uses").insert({ gift_card_id: c.id, sale_id: sale.id, amount: Number(p.amount) });
   }
   // Bakiye (balans) düşümü
