@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { normalizePhone } from "@/lib/format";
 import { extOf, MEDIA_MAX } from "@/lib/wa-bridge-auth";
 
-/* CRM WhatsApp sayfasından gönderim: yazı, dosya (fotoğraf/video/ses/belge), alıntılı cevap, tepki, silme.
+/* CRM WhatsApp sayfasından gönderim: yazı, dosya (fotoğraf/video/ses/belge), sesli mesaj, alıntılı cevap, tepki, düzenleme, silme.
    Hepsi kuyruğa girer; köprü elle yazılanları bekletmeden gönderir. */
 export async function POST(req: Request) {
   const { user, profile } = await requireSession();
@@ -19,6 +19,18 @@ export async function POST(req: Request) {
   const { data: c } = await db.from("customers").select("id").eq("phone", to).limit(1).maybeSingle();
   const base = { to_phone: to, customer_id: c?.id ?? null, created_by: user.id };
   const target = String(fd.get("target") ?? "").slice(0, 128);
+
+  if (action === "edit") {
+    // WhatsApp yalnız salonun kendi yazı mesajını, gönderdikten sonra 15 dk içinde düzenletir
+    const { data: tm } = await db.from("wa_messages").select("wa_id, from_me, ts, kind").eq("wa_id", target).eq("phone", to).maybeSingle();
+    if (!tm) return Response.json({ ok: false, error: "Mesaj bulunamadı." });
+    if (!tm.from_me || tm.kind !== "text") return Response.json({ ok: false, error: "Yalnız salonun gönderdiği yazı mesajları düzenlenebilir." });
+    if (Date.now() - new Date(tm.ts).getTime() > 15 * 60_000) return Response.json({ ok: false, error: "WhatsApp 15 dakikadan eski mesajın düzenlenmesine izin vermiyor." });
+    const text = String(fd.get("text") ?? "").trim().slice(0, 4000);
+    if (!text) return Response.json({ ok: false, error: "Mesaj boş." });
+    await db.from("wa_outbox").insert({ ...base, kind: "wa_edit", body: text, quoted_wa_id: tm.wa_id });
+    return Response.json({ ok: true });
+  }
 
   if (action === "react" || action === "delete") {
     const { data: tm } = await db.from("wa_messages").select("wa_id, from_me, ts").eq("wa_id", target).eq("phone", to).maybeSingle();
@@ -50,7 +62,9 @@ export async function POST(req: Request) {
     media = { media_path: path, media_mime: mime, media_name: (file.name || "dosya").slice(0, 200) };
   }
   if (!text && !media) return Response.json({ ok: false, error: "Mesaj boş." });
-  const { error } = await db.from("wa_outbox").insert({ ...base, kind: "manual", body: text, ...(media ?? {}), quoted_wa_id: target || null });
+  // Mikrofonla kaydedilen ses: WhatsApp'ta "sesli mesaj" (ptt) olarak gider
+  const ptt = fd.get("ptt") === "1" && !!media?.media_mime.startsWith("audio/");
+  const { error } = await db.from("wa_outbox").insert({ ...base, kind: "manual", body: ptt ? "" : text, ...(media ?? {}), quoted_wa_id: target || null, ptt });
   if (error) return Response.json({ ok: false, error: error.message });
   await db.from("wa_chat_reads").upsert({ phone: to, read_at: new Date().toISOString() }, { onConflict: "phone" });
   return Response.json({ ok: true });

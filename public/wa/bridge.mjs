@@ -16,9 +16,10 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { execFile } from "node:child_process";
 import makeWASocket, { useMultiFileAuthState as loadMultiFileAuthState, DisconnectReason, Browsers, fetchLatestBaileysVersion, downloadMediaMessage } from "baileys";
 
-const BRIDGE_VERSION = "1.4.0";
+const BRIDGE_VERSION = "1.5.0";
 const HOME = process.env.BAMBOO_WA_HOME || path.join(os.homedir(), "BambooWhatsApp");
 const AUTH_DIR = path.join(HOME, "auth");
 const LOG_FILE = path.join(HOME, "bridge.log");
@@ -315,6 +316,29 @@ function onClose(err, registered) {
   backoffMs = Math.min(backoffMs * 2, 60_000);
 }
 
+// ---------- ses dönüştürme (ffmpeg-static varsa) ----------
+// Gelen sesli notlar (ogg/opus) Safari'de çalmayabilir → CRM'e m4a (AAC) olarak kaydedilir.
+// CRM'den kaydedilen ses (m4a/webm) → WhatsApp sesli notu için ogg/opus'a çevrilir.
+let ffmpegPath = null;
+import("ffmpeg-static").then((m) => { ffmpegPath = m.default || null; }).catch(() => { log("warn", "ffmpeg-static yok: sesler dönüştürülmeden gönderilir"); });
+function convertAudio(buf, outExt, args) {
+  return new Promise((resolve) => {
+    if (!ffmpegPath) return resolve(null);
+    const base = path.join(os.tmpdir(), `bwa-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    const inp = `${base}.in`, out = `${base}.${outExt}`;
+    try { fs.writeFileSync(inp, buf); } catch { return resolve(null); }
+    execFile(ffmpegPath, ["-hide_banner", "-loglevel", "error", "-y", "-i", inp, ...args, out], { timeout: 60_000 }, (err) => {
+      let res = null;
+      if (!err) { try { res = fs.readFileSync(out); } catch { res = null; } }
+      else log("warn", "ses dönüştürülemedi:", err?.message || err);
+      for (const f of [inp, out]) { try { fs.unlinkSync(f); } catch { /* yoksay */ } }
+      resolve(res?.length ? res : null);
+    });
+  });
+}
+const toOpus = (buf) => convertAudio(buf, "ogg", ["-vn", "-c:a", "libopus", "-b:a", "32k", "-ac", "1", "-ar", "48000", "-application", "voip"]);
+const toM4a = (buf) => convertAudio(buf, "m4a", ["-vn", "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart"]);
+
 // ---------- sohbet kaydı (CRM WhatsApp sayfası) ----------
 const inbox = [];
 function unwrap(msg) {
@@ -335,10 +359,22 @@ function contentOf(msg) {
   if (m.audioMessage) return ["audio", ""];
   if (m.documentMessage) return ["document", m.documentMessage.fileName || m.documentMessage.caption || ""];
   if (m.stickerMessage) return ["sticker", ""];
-  if (m.contactMessage) return ["other", m.contactMessage.displayName || "kişi kartı"];
-  if (m.locationMessage) return ["other", "konum"];
+  if (m.contactMessage) return ["contact", contactText(m.contactMessage)];
+  if (m.contactsArrayMessage?.contacts?.length) return ["contact", m.contactsArrayMessage.contacts.slice(0, 5).map(contactText).join("\n\n")];
+  const loc = m.locationMessage || m.liveLocationMessage;
+  if (loc && Number.isFinite(Number(loc.degreesLatitude))) {
+    const lat = Number(loc.degreesLatitude).toFixed(6), lng = Number(loc.degreesLongitude).toFixed(6);
+    const label = [loc.name, loc.address].filter(Boolean).join(" · ");
+    return ["location", `📍 ${label || (m.liveLocationMessage ? "Canlı konum" : "Konum")}\nhttps://maps.google.com/?q=${lat},${lng}`];
+  }
   return null; // tepki, silme, sistem mesajları vb. kaydedilmez
 }
+function contactText(c) {
+  const v = String(c?.vcard || "");
+  const tels = [...v.matchAll(/TEL[^:\n]*:([+\d\s()-]{6,})/g)].map((x) => x[1].trim()).slice(0, 3);
+  return `👤 ${c?.displayName || v.match(/\nFN:(.+)/)?.[1]?.trim() || "Kişi"}${tels.length ? "\n" + tels.join("\n") : ""}`;
+}
+const changeQueue = [];
 function collect(s, m) {
   const k = m?.key ?? {};
   let jid = String(k.remoteJid || "");
@@ -352,6 +388,14 @@ function collect(s, m) {
   const digits = jid.split("@")[0].split(":")[0].replace(/\D/g, "");
   if (digits.length < 8 || !m.message) return;
   const inner = unwrap(m.message);
+  // Düzenleme (14) ve herkesten silme (0): yeni mesaj değil, eski mesajın değişikliği
+  const pm = inner.protocolMessage;
+  if (pm?.key?.id) {
+    const t = Number(pm.type);
+    if (t === 14 && pm.editedMessage) { const ec = contentOf(pm.editedMessage); if (ec) changeQueue.push({ wa_id: pm.key.id, edit: String(ec[1]).slice(0, 4000) }); }
+    else if (t === 0) changeQueue.push({ wa_id: pm.key.id, revoke: true });
+    return;
+  }
   if (inner.reactionMessage?.key?.id) {
     reactQueue.push({ wa_id: inner.reactionMessage.key.id, emoji: inner.reactionMessage.text || "", from_me: !!k.fromMe });
     return;
@@ -379,8 +423,9 @@ async function pushMedia() {
     try {
       const info = mediaInfo(job.m.message);
       if (info.size > MEDIA_MAX) continue;
-      const buf = await downloadMediaMessage(job.m, "buffer", {}, { logger: waLogger, reuploadRequest: job.s.updateMediaMessage });
+      let buf = await downloadMediaMessage(job.m, "buffer", {}, { logger: waLogger, reuploadRequest: job.s.updateMediaMessage });
       if (!buf?.length || buf.length > MEDIA_MAX) continue;
+      if (/^audio\/ogg/.test(info.mime)) { const c = await toM4a(buf); if (c) { buf = c; info.mime = "audio/mp4"; info.name = null; } }
       const u = new URL(MEDIA_ENDPOINT);
       u.searchParams.set("wa_id", job.wa_id); u.searchParams.set("mime", info.mime); if (info.name) u.searchParams.set("name", info.name);
       const res = await fetch(u, { method: "POST", headers: { Authorization: `Bearer ${config.token}`, "Content-Type": "application/octet-stream" }, body: buf, signal: AbortSignal.timeout(60_000) });
@@ -393,7 +438,7 @@ async function pushMedia() {
 }
 let flushing = false;
 async function flushInbox() {
-  if (flushing || !config || !(inbox.length || reactQueue.length || ackQueue.length || mediaQueue.length)) return;
+  if (flushing || !config || !(inbox.length || reactQueue.length || ackQueue.length || mediaQueue.length || changeQueue.length)) return;
   flushing = true;
   try {
     while (inbox.length) {
@@ -402,12 +447,20 @@ async function flushInbox() {
       inbox.splice(0, batch.length);
     }
     while (reactQueue.length) { await api({ action: "reaction", ...reactQueue[0] }); reactQueue.shift(); }
+    while (changeQueue.length) { await api({ action: "change", ...changeQueue[0] }); changeQueue.shift(); }
     if (ackQueue.length) { const a = ackQueue.splice(0, 50); await api({ action: "acks", acks: a }); }
     await pushMedia();
   } catch (e) { log("warn", "sohbet kaydedilemedi:", e?.message || e); }
   finally { flushing = false; }
 }
 setInterval(flushInbox, 3_000);
+
+// Sesli not: WhatsApp telefonlarda "sesli mesaj" olarak ancak ogg/opus ile düzgün çalar
+async function pttContent(buf, mime) {
+  if (/^audio\/ogg/.test(mime)) return { audio: buf, mimetype: "audio/ogg; codecs=opus", ptt: true };
+  const o = await toOpus(buf);
+  return o ? { audio: o, mimetype: "audio/ogg; codecs=opus", ptt: true } : { audio: buf, mimetype: mime, ptt: true };
+}
 
 // ---------- gönderim kuyruğu (wa_outbox) ----------
 let pumping = false;
@@ -437,6 +490,10 @@ async function pumpOutbox() {
         if (m.del) {
           // Daha önce gönderilen mesajı herkesten sil
           await sock.sendMessage(hit.jid, { delete: { remoteJid: hit.jid, fromMe: true, id: String(m.del) } });
+        } else if (m.edit) {
+          // Salonun gönderdiği yazıyı düzenle (WhatsApp: 15 dk içinde)
+          const sent = await sock.sendMessage(hit.jid, { text: String(m.edit.text), edit: { remoteJid: hit.jid, fromMe: true, id: String(m.edit.id) } });
+          waId = sent?.key?.id ?? null;
         } else if (m.react) {
           await sock.sendMessage(hit.jid, { react: { text: String(m.react.emoji || ""), key: { remoteJid: hit.jid, fromMe: !!m.react.fromMe, id: String(m.react.id) } } });
         } else {
@@ -449,7 +506,7 @@ async function pumpOutbox() {
             const mt = String(m.media.mime), cap = String(m.body || "") || undefined;
             content = mt.startsWith("image/") ? { image: buf, caption: cap, mimetype: mt }
               : mt.startsWith("video/") ? { video: buf, caption: cap, mimetype: mt }
-              : mt.startsWith("audio/") ? { audio: buf, mimetype: mt }
+              : mt.startsWith("audio/") ? (m.media.ptt ? await pttContent(buf, mt) : { audio: buf, mimetype: mt })
               : { document: buf, mimetype: mt, fileName: String(m.media.name || "dosya"), caption: cap };
           }
           const opts = m.quoted ? { quoted: { key: { remoteJid: hit.jid, fromMe: !!m.quoted.fromMe, id: String(m.quoted.id) }, message: { conversation: String(m.quoted.body || "") } } } : undefined;
