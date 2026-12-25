@@ -138,7 +138,7 @@ html[data-yilbasi] .yilbasi-decor { display: block; }
 .yilbasi-lights { position: fixed; top: 40px; left: 0; right: 0; height: 14px; z-index: 46; display: flex; justify-content: space-between; padding: 0 8px; }
 .yilbasi-lights::before { content: ""; position: absolute; left: 0; right: 0; top: 2px; height: 2px; background: repeating-linear-gradient(90deg, #2d3a2e 0 12px, #3c4d3e 12px 24px); opacity: .8; }
 .yilbasi-lights span { position: relative; width: 7px; height: 10px; margin-top: 3px; border-radius: 50% 50% 45% 45%; box-shadow: 0 0 6px currentColor; animation: yilbasi-blink 2.1s ease-in-out infinite; }
-@keyframes yilbasi-blink { 0%, 100% { opacity: 1; filter: brightness(1.15); } 50% { opacity: .45; filter: brightness(.8); } }
+@keyframes yilbasi-blink { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 .yilbasi-snow { position: fixed; inset: 0; z-index: 30; overflow: hidden; }
 .yilbasi-snow span { position: absolute; top: -24px; color: #8fb6df; text-shadow: 0 0 3px rgba(255,255,255,.9); animation: yilbasi-fall linear infinite; }
 @keyframes yilbasi-fall { from { transform: translate(0, -24px) rotate(0deg); } to { transform: translate(var(--drift), 105vh) rotate(240deg); } }
@@ -149,10 +149,8 @@ html[data-yilbasi] .dk-top { background: linear-gradient(90deg, #1b2433 0%, #1d2
 html[data-yilbasi] .dk-top a[aria-label*="Bamboo"]::after { content: "🎄"; margin-left: 6px; font-size: 15px; }
 .xmas-tree { display: none; }
 html[data-yilbasi] .xmas-tree { display: grid; place-items: center; padding-top: 4px; }
-/* web sitesindeki .xm-tree ile aynı ışıltı */
-.xmas-tree-img { filter: brightness(1.08) saturate(1.1) drop-shadow(rgba(255, 214, 120, 0.6) 0 0 16px) drop-shadow(rgba(255, 190, 80, 0.32) 0 0 36px); animation: xt-shimmer 3.2s ease-in-out infinite; }
-@keyframes xt-shimmer { 0%, 100% { filter: brightness(1.06) saturate(1.1) drop-shadow(rgba(255, 214, 120, 0.55) 0 0 14px) drop-shadow(rgba(255, 190, 80, 0.3) 0 0 32px); } 50% { filter: brightness(1.14) saturate(1.15) drop-shadow(rgba(255, 214, 120, 0.75) 0 0 20px) drop-shadow(rgba(255, 190, 80, 0.4) 0 0 44px); } }
-@media (prefers-reduced-motion: reduce) { .xmas-tree-img { animation: none; } }
+/* web sitesindeki .xm-tree ile aynı ışıltı. Sabit durur: gölge (drop-shadow) canlandırması Safari'de işlemciyi sürekli meşgul ediyordu */
+.xmas-tree-img { filter: brightness(1.08) saturate(1.1) drop-shadow(rgba(255, 214, 120, 0.6) 0 0 16px) drop-shadow(rgba(255, 190, 80, 0.32) 0 0 36px); }
 /* Yılbaşında logo kartı yatay ve kompakt olur, ağaç kalan boşluğu doldurur (kaydırma gerekmez) */
 html[data-yilbasi] .brand-card { padding-top: 12px; padding-bottom: 8px; gap: 4px; }
 html[data-yilbasi] .brand-card .brand-head { grid-auto-flow: column; gap: 10px; text-align: left; }
@@ -176,7 +174,7 @@ main.rv-page { position: relative; z-index: 1; }
 .rv-bauble-cap { display: block; width: 8px; height: 6px; border-radius: 2px; background: linear-gradient(#f3d58f, #a8854a); margin-bottom: -1px; }
 .rv-bauble-ball { display: block; border-radius: 50%; }
 @keyframes rv-swing { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
-.rv-tree { position: absolute; bottom: 0; filter: brightness(1.08) saturate(1.1) drop-shadow(rgba(255, 214, 120, .55) 0 0 16px) drop-shadow(rgba(255, 190, 80, .3) 0 0 36px); animation: xt-shimmer 3.2s ease-in-out infinite; }
+.rv-tree { position: absolute; bottom: 0; filter: brightness(1.08) saturate(1.1) drop-shadow(rgba(255, 214, 120, .55) 0 0 16px) drop-shadow(rgba(255, 190, 80, .3) 0 0 36px); }
 .rv-tree-left { left: max(8px, calc(50% - 360px - 330px)); }
 .rv-tree-right { right: max(8px, calc(50% - 360px - 260px)); }
 .rv-snow { position: absolute; inset: 0; }
@@ -187,6 +185,6 @@ main.rv-page { position: relative; z-index: 1; }
 /* Ağaçlar ve toplar yalnız formun yanında boş alan varsa */
 @media (max-width: 1279px) { .rv-tree, .rv-bauble { display: none; } }
 @media (max-width: 767px) { .rv-snow span:nth-child(n+11) { display: none; } }
-@media (prefers-reduced-motion: reduce) { .rv-snow { display: none; } .rv-bauble, .rv-lights span, .rv-tree { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .rv-snow { display: none; } .rv-bauble, .rv-lights span { animation: none; } }
 @media print { .rv-festive, .rv-greet { display: none !important; } }
 .rv-page > div:not(.rv-festive) { position: relative; z-index: 1; }
