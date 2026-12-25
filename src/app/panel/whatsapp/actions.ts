@@ -35,3 +35,24 @@ export async function markChatRead(phone: string) {
   await supabase.from("wa_chat_reads").upsert({ phone, read_at: new Date().toISOString() }, { onConflict: "phone" });
   return { ok: true as const };
 }
+
+/** Hazır cevap ekle (sık yazılan mesajlar: adres, çalışma saatleri, fiyat listesi …) */
+export async function addQuickReply(title: string, body: string) {
+  const { supabase, user } = await requireDesk();
+  const t = title.trim().slice(0, 60), b = body.trim().slice(0, 4000);
+  if (!t || !b) return { ok: false as const, error: "Başlık ve mesaj gerekli." };
+  const { error } = await supabase.from("wa_quick_replies").insert({ title: t, body: b, created_by: user.id });
+  if (error) return { ok: false as const, error: error.message };
+  revalidatePath("/panel/whatsapp");
+  return { ok: true as const };
+}
+
+/** Hazır cevabı sil */
+export async function deleteQuickReply(id: string) {
+  const { supabase } = await requireDesk();
+  if (!/^[0-9a-f-]{36}$/.test(id)) return { ok: false as const, error: "Geçersiz kayıt." };
+  const { error } = await supabase.from("wa_quick_replies").delete().eq("id", id);
+  if (error) return { ok: false as const, error: error.message };
+  revalidatePath("/panel/whatsapp");
+  return { ok: true as const };
+}

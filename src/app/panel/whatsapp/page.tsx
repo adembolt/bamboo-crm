@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
 import { todayIso } from "@/lib/format";
-import { ChatUI, type ChatRow, type Msg, type Peer } from "./chat-ui";
+import { ChatUI, type ChatRow, type Msg, type Peer, type QuickReply } from "./chat-ui";
 
 export async function generateMetadata() { return { title: "WhatsApp" }; }
 
@@ -14,10 +14,12 @@ export default async function WhatsAppPage({ searchParams }: { searchParams: Pro
   const t = await getT();
   const sel = typeof sp.p === "string" && /^\+\d{8,15}$/.test(sp.p) ? sp.p : null;
 
-  const [{ data: chats }, { data: br }] = await Promise.all([
+  const [{ data: chats }, { data: br }, { data: qr }] = await Promise.all([
     supabase.from("wa_chat_list").select("*").order("last_ts", { ascending: false }).limit(300),
     supabase.from("wa_bridge").select("state, send_enabled").eq("id", 1).maybeSingle(),
+    supabase.from("wa_quick_replies").select("id, title, body").order("sort_order").order("created_at"),
   ]);
+  const quick: QuickReply[] = (qr ?? []).map((x) => ({ id: x.id, title: x.title, body: x.body }));
   const ids = [...new Set((chats ?? []).map((c) => c.customer_id).filter(Boolean))] as string[];
   const { data: custs } = ids.length ? await supabase.from("customers").select("id, first_name, last_name").in("id", ids) : { data: [] };
   const nameOf = new Map((custs ?? []).map((c) => [c.id, `${c.first_name} ${c.last_name}`.trim()]));
@@ -29,11 +31,11 @@ export default async function WhatsAppPage({ searchParams }: { searchParams: Pro
   let msgs: Msg[] = [], peer: Peer | null = null;
   if (sel) {
     const [{ data: m }, { data: pend }, { data: cust }] = await Promise.all([
-      supabase.from("wa_messages").select("id, wa_id, from_me, body, kind, ts, media_path, media_mime, media_name, ack, quoted_body, reactions").eq("phone", sel).order("ts", { ascending: false }).limit(300),
+      supabase.from("wa_messages").select("id, wa_id, from_me, body, kind, ts, media_path, media_mime, media_name, ack, quoted_body, reactions, edited_at").eq("phone", sel).order("ts", { ascending: false }).limit(300),
       supabase.from("wa_outbox").select("id, body, status, created_at, media_name, media_mime").eq("to_phone", sel).eq("kind", "manual").in("status", ["queued", "sending", "failed"]).order("created_at"),
       supabase.from("customers").select("id, first_name, last_name").eq("phone", sel).limit(1).maybeSingle(),
     ]);
-    msgs = [...(m ?? [])].reverse().map((x) => ({ id: x.id, waId: x.wa_id, fromMe: x.from_me, body: x.body, kind: x.kind, ts: x.ts, hasMedia: !!x.media_path, mime: x.media_mime, fileName: x.media_name, ack: x.ack, quoted: x.quoted_body, reactions: x.reactions ?? {} }));
+    msgs = [...(m ?? [])].reverse().map((x) => ({ id: x.id, waId: x.wa_id, fromMe: x.from_me, body: x.body, kind: x.kind, ts: x.ts, hasMedia: !!x.media_path, mime: x.media_mime, fileName: x.media_name, ack: x.ack, quoted: x.quoted_body, reactions: x.reactions ?? {}, edited: !!x.edited_at }));
     for (const p of pend ?? []) msgs.push({ id: p.id, waId: null, fromMe: true, body: p.body || (p.media_name ? `📎 ${p.media_name}` : ""), kind: "text", ts: p.created_at, hasMedia: false, mime: null, fileName: null, ack: 0, quoted: null, reactions: {}, pending: p.status === "failed" ? "failed" : "sending" });
     let next: string | null = null;
     if (cust) {
@@ -53,7 +55,7 @@ export default async function WhatsAppPage({ searchParams }: { searchParams: Pro
         {!br?.send_enabled && <span className="pill warn text-[11px]">{t("Gönderim kapalı")}</span>}
         <span className="text-xs text-muted basis-full">{t("Mesajlar telefonda da aynen görünür. Burada açmak WhatsApp'ta “okundu” göstermez.")}</span>
       </header>
-      <ChatUI rows={rows} sel={sel} msgs={msgs} peer={peer} />
+      <ChatUI rows={rows} sel={sel} msgs={msgs} peer={peer} quick={quick} />
     </div>
   );
 }

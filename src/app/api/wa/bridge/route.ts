@@ -40,7 +40,7 @@ async function claimOutbox(db: Db) {
   // Numara engellenmesin: HER mesaj arasında en az 30 sn boşluk. Randevu mesajları sıranın önüne geçer;
   // toplu tebrikler kaldığı yerden, önceki mesajdan 1,5–2 dk sonra devam eder.
   // Elle yazılan sohbet cevapları (CRM WhatsApp sayfası) bekletilmez, sıranın en önüne geçer
-  const { data: manual } = await db.from("wa_outbox").select("id, to_phone, body, kind, media_path, media_mime, media_name, quoted_wa_id").eq("status", "queued").in("kind", ["manual", "wa_delete", "wa_react"]).order("created_at").limit(3);
+  const { data: manual } = await db.from("wa_outbox").select("id, to_phone, body, kind, media_path, media_mime, media_name, quoted_wa_id, ptt").eq("status", "queued").in("kind", ["manual", "wa_delete", "wa_react", "wa_edit"]).order("created_at").limit(3);
   if (manual?.length) return json({ enabled: true, messages: await claimRows(db, manual) });
   const { data: last } = await db.from("wa_outbox").select("sent_at").not("sent_at", "is", null).order("sent_at", { ascending: false }).limit(1);
   const since = Date.now() - (last?.[0]?.sent_at ? new Date(last[0].sent_at).getTime() : 0);
@@ -54,8 +54,8 @@ async function claimOutbox(db: Db) {
   return json({ enabled: true, messages: await claimRows(db, q ?? []) });
 }
 
-type OutRow = { id: string; to_phone: string; body: string; kind?: string | null; media_path?: string | null; media_mime?: string | null; media_name?: string | null; quoted_wa_id?: string | null };
-type Claimed = { id: string; to: string; body: string; del?: string; media?: { path: string; mime: string; name: string }; quoted?: { id: string; fromMe: boolean; body: string }; react?: { id: string; fromMe: boolean; emoji: string } };
+type OutRow = { id: string; to_phone: string; body: string; kind?: string | null; media_path?: string | null; media_mime?: string | null; media_name?: string | null; quoted_wa_id?: string | null; ptt?: boolean | null };
+type Claimed = { id: string; to: string; body: string; del?: string; edit?: { id: string; text: string }; media?: { path: string; mime: string; name: string; ptt?: boolean }; quoted?: { id: string; fromMe: boolean; body: string }; react?: { id: string; fromMe: boolean; emoji: string } };
 async function claimRows(db: Db, rows: OutRow[]) {
   const out: Claimed[] = [];
   for (const m of rows) {
@@ -65,10 +65,12 @@ async function claimRows(db: Db, rows: OutRow[]) {
     if (m.kind === "wa_delete") { out.push({ id: m.id, to: m.to_phone, body: "", del: m.body }); continue; }
     let q: { wa_id: string; from_me: boolean; body: string } | null = null;
     if (m.quoted_wa_id) ({ data: q } = await db.from("wa_messages").select("wa_id, from_me, body").eq("wa_id", m.quoted_wa_id).maybeSingle());
+    // "wa_edit": gövde yeni metin, quoted_wa_id düzenlenecek mesaj (köprü 1.5.0+)
+    if (m.kind === "wa_edit") { if (m.quoted_wa_id) out.push({ id: m.id, to: m.to_phone, body: "", edit: { id: m.quoted_wa_id, text: m.body } }); else await db.from("wa_outbox").update({ status: "failed", error: "mesaj yok" }).eq("id", m.id); continue; }
     if (m.kind === "wa_react") { if (q) out.push({ id: m.id, to: m.to_phone, body: "", react: { id: q.wa_id, fromMe: q.from_me, emoji: m.body } }); else await db.from("wa_outbox").update({ status: "failed", error: "mesaj yok" }).eq("id", m.id); continue; }
     out.push({
       id: m.id, to: m.to_phone, body: m.body,
-      ...(m.media_path ? { media: { path: m.media_path, mime: m.media_mime ?? "application/octet-stream", name: m.media_name ?? "dosya" } } : {}),
+      ...(m.media_path ? { media: { path: m.media_path, mime: m.media_mime ?? "application/octet-stream", name: m.media_name ?? "dosya", ...(m.ptt ? { ptt: true } : {}) } } : {}),
       ...(q ? { quoted: { id: q.wa_id, fromMe: q.from_me, body: q.body.slice(0, 500) } } : {}),
     });
   }
@@ -76,7 +78,7 @@ async function claimRows(db: Db, rows: OutRow[]) {
 }
 
 const PHONE_RE = /^\+\d{8,15}$/;
-const KINDS = new Set(["text", "image", "audio", "video", "document", "sticker", "other"]);
+const KINDS = new Set(["text", "image", "audio", "video", "document", "sticker", "location", "contact", "other"]);
 
 /** Köprüden gelen/giden yazılı mesajlar (sohbet sayfası için). Tekrarlar wa_id ile elenir. */
 async function inbound(db: Db, b: Record<string, unknown>) {
@@ -106,6 +108,10 @@ async function outboxResult(db: Db, b: Record<string, unknown>) {
     ? { status: "sent", sent_at: new Date().toISOString(), error: null }
     : { status: "failed", error: str(b.error, 300) ?? "hata" }).eq("id", id).eq("status", "sending").select("customer_id, visit_id, kind, body, media_path, media_mime, media_name, quoted_wa_id").maybeSingle();
   if (m?.kind === "wa_react") return json({ ok: true });
+  if (m?.kind === "wa_edit") {
+    if (ok && m.quoted_wa_id) await db.from("wa_messages").update({ body: String(m.body).slice(0, 4000), edited_at: new Date().toISOString() }).eq("wa_id", m.quoted_wa_id);
+    return json({ ok: true });
+  }
   if (ok && m?.kind === "wa_delete") {
     await db.from("wa_messages").update({ body: "🚫 Bu mesaj silindi", kind: "other" }).eq("wa_id", String(m.body));
     return json({ ok: true });
@@ -154,6 +160,7 @@ export async function POST(req: NextRequest) {
   if (b.action === "inbound") return inbound(db, b);
   if (b.action === "acks") return acks(db, b);
   if (b.action === "reaction") return reaction(db, b);
+  if (b.action === "change") return change(db, b);
   if (b.action !== "heartbeat") return json({ error: "unknown_action" }, 400);
 
   // 3) Durum kaydı (bilinmeyen alanlar yok sayılır)
@@ -198,5 +205,17 @@ async function reaction(db: Db, b: Record<string, unknown>) {
   const who = b.from_me === true ? "me" : "them";
   if (emoji) r[who] = emoji; else delete r[who];
   await db.from("wa_messages").update({ reactions: r }).eq("wa_id", waId);
+  return json({ ok: true });
+}
+
+/** Telefonda düzenlenen ya da herkesten silinen mesaj (müşteri veya salon) */
+async function change(db: Db, b: Record<string, unknown>) {
+  const waId = str(b.wa_id, 128);
+  if (!waId) return json({ ok: true });
+  if (b.revoke === true) {
+    await db.from("wa_messages").update({ body: "🚫 Bu mesaj silindi", kind: "other", revoked_at: new Date().toISOString() }).eq("wa_id", waId);
+  } else if (typeof b.edit === "string" && b.edit.length) {
+    await db.from("wa_messages").update({ body: b.edit.slice(0, 4000), edited_at: new Date().toISOString() }).eq("wa_id", waId).is("revoked_at", null);
+  }
   return json({ ok: true });
 }

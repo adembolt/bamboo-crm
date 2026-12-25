@@ -157,14 +157,16 @@ export type WaBridge = {
 export type WaOutbox = {
   id: string; to_phone: string; body: string; kind: string | null; visit_id: string | null; customer_id: string | null;
   status: "queued" | "sending" | "sent" | "failed" | "cancelled"; error: string | null; created_at: string; sent_at: string | null; created_by: string | null; dedupe_key: string | null; attempts: number; meta_start: string | null;
-  media_path: string | null; media_mime: string | null; media_name: string | null; quoted_wa_id: string | null;
+  media_path: string | null; media_mime: string | null; media_name: string | null; quoted_wa_id: string | null; ptt: boolean;
 };
 export type WaMessage = {
   id: string; wa_id: string; phone: string; from_me: boolean; body: string; kind: string; push_name: string | null; ts: string;
   customer_id: string | null; outbox_id: string | null; created_at: string;
   media_path: string | null; media_mime: string | null; media_name: string | null; ack: number;
   quoted_wa_id: string | null; quoted_body: string | null; reactions: Record<string, string>;
+  edited_at: string | null; revoked_at: string | null;
 };
+export type WaQuickReply = { id: string; title: string; body: string; sort_order: number; created_by: string | null; created_at: string };
 
 type Rel = { foreignKeyName: string; columns: string[]; isOneToOne: boolean; referencedRelation: string; referencedColumns: string[] };
 type R<N extends string, C extends string, T extends string> = { foreignKeyName: N; columns: [C]; isOneToOne: false; referencedRelation: T; referencedColumns: ["id"] };
@@ -236,9 +238,10 @@ export type Database = {
       message_log: Tbl<MessageLog, "customer_id" | "visit_id" | "channel" | "body" | "sent_at" | "sent_by", [R<"message_log_customer_id_fkey","customer_id","customers">, R<"message_log_visit_id_fkey","visit_id","visits">]>;
       booking_requests: Tbl<BookingRequest, "last_name" | "email" | "locale" | "staff_id" | "notes" | "status" | "visit_id" | "ip_hash", [R<"booking_requests_service_id_fkey","service_id","services">, R<"booking_requests_staff_id_fkey","staff_id","staff">]>;
       wa_bridge: Tbl<WaBridge, Exclude<keyof WaBridge, "id">>;
-      wa_messages: Tbl<WaMessage, "from_me" | "body" | "kind" | "push_name" | "customer_id" | "outbox_id" | "media_path" | "media_mime" | "media_name" | "ack" | "quoted_wa_id" | "quoted_body" | "reactions", [R<"wa_messages_customer_id_fkey","customer_id","customers">]>;
+      wa_messages: Tbl<WaMessage, "from_me" | "body" | "kind" | "push_name" | "customer_id" | "outbox_id" | "media_path" | "media_mime" | "media_name" | "ack" | "quoted_wa_id" | "quoted_body" | "reactions" | "edited_at" | "revoked_at", [R<"wa_messages_customer_id_fkey","customer_id","customers">]>;
+      wa_quick_replies: Tbl<WaQuickReply, "sort_order" | "created_by">;
       wa_chat_reads: Tbl<{ phone: string; read_at: string }, "read_at">;
-      wa_outbox: Tbl<WaOutbox, "kind" | "visit_id" | "customer_id" | "status" | "error" | "sent_at" | "created_by" | "dedupe_key" | "attempts" | "meta_start" | "media_path" | "media_mime" | "media_name" | "quoted_wa_id", [R<"wa_outbox_visit_id_fkey","visit_id","visits">, R<"wa_outbox_customer_id_fkey","customer_id","customers">]>;
+      wa_outbox: Tbl<WaOutbox, "kind" | "visit_id" | "customer_id" | "status" | "error" | "sent_at" | "created_by" | "dedupe_key" | "attempts" | "meta_start" | "media_path" | "media_mime" | "media_name" | "quoted_wa_id" | "ptt", [R<"wa_outbox_visit_id_fkey","visit_id","visits">, R<"wa_outbox_customer_id_fkey","customer_id","customers">]>;
     };
     Views: {
       customer_list: { Row: { id: string; first_name: string; last_name: string; phone: string; tags: string[]; locale: string; no_show_count: number; is_blocked: boolean; balance: number; loyalty_points: number; birth_date: string | null; created_at: string; consent_marketing: boolean; source: string; last_visit: string | null; next_visit: string | null; visits: number; spent: number; packages: number; bday_in: number | null }; Relationships: [] };
