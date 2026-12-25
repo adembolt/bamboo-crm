@@ -37,7 +37,13 @@ export const HOLIDAY_PER_DAY = 280;
 const BAYRAM: Record<string, { ramazan: string; kurban: string }> = {
   "2027": { ramazan: "03-09", kurban: "05-16" },
 };
-type Hol = { kind: MsgKind; year: string; women?: boolean; trOnly?: boolean; daysBefore: number };
+type Hol = { kind: MsgKind; year: string; women?: boolean; trOnly?: boolean; lang?: "en" | "ru"; daysBefore: number };
+/** Tebriklere eklenen görsel/video (wa-media deposunda). Anahtar: tür:yıl */
+const HOLIDAY_MEDIA: Record<string, { media_path: string; media_mime: string; media_name: string }> = {
+  "holiday_christmas:2026": { media_path: "out/tebrik-bamboo-yilbasi-2027.mp4", media_mime: "video/mp4", media_name: "Bamboo Beauty Lifes.mp4" },
+  "holiday_newyear:2026": { media_path: "out/tebrik-bamboo-yilbasi-2027.mp4", media_mime: "video/mp4", media_name: "Bamboo Beauty Lifes.mp4" },
+  "holiday_orthodox:2027": { media_path: "out/tebrik-bamboo-yilbasi-2027.mp4", media_mime: "video/mp4", media_name: "Bamboo Beauty Lifes.mp4" },
+};
 function secondSundayOfMay(y: number) { const d = new Date(Date.UTC(y, 4, 1)); const add = (7 - d.getUTCDay()) % 7; return `05-${String(1 + add + 7).padStart(2, "0")}`; }
 /** Bugün ya da yarın olan özel günler (yarın olanlar yalnız kalabalıksa erken başlar) */
 function holidaysAround(now: Date): Hol[] {
@@ -47,6 +53,8 @@ function holidaysAround(now: Date): Hol[] {
     const yr = istYear(d), md = istMD(d), y = Number(yr);
     const days: [MsgKind, string, Partial<Hol>][] = [
       ["holiday_newyear", "12-31", {}],
+      ["holiday_christmas", "12-25", { lang: "en" }],
+      ["holiday_orthodox", "01-07", { lang: "ru" }],
       ["holiday_valentine", "02-14", {}],
       ["holiday_womens", "03-08", { women: true }],
       ["holiday_mothers", secondSundayOfMay(y), { women: true }],
@@ -89,7 +97,7 @@ async function run(db: Db) {
   const { data: far } = await db.from("visits").select(SEL).gt("visit_date", to).or(`created_at.gte.${recent},updated_at.gte.${recent}`);
   const vs = [...(near ?? []), ...(far ?? [])];
 
-  const out: { dedupe_key: string; to_phone: string; body: string; kind: string; visit_id: string | null; customer_id: string | null; meta_start?: string | null }[] = [];
+  const out: { dedupe_key: string; to_phone: string; body: string; kind: string; visit_id: string | null; customer_id: string | null; meta_start?: string | null; media_path?: string; media_mime?: string; media_name?: string }[] = [];
   const add = (key: string, kind: MsgKind, c: Cust, visitId: string | null, f: (loc: MsgLocale) => Omit<Fill, "ad" | "salon">, metaStart: string | null = null) => {
     const phone = normalizePhone(c.phone ?? "");
     if (!/^\+\d{10,15}$/.test(phone) || c.is_blocked) return;
@@ -202,11 +210,14 @@ async function run(db: Db) {
     const { count } = await db.from("wa_outbox").select("id", { count: "exact", head: true }).like("dedupe_key", `${h.kind}:${h.year}:%`);
     if (count) continue;                                    // bu özel gün için kuyruk zaten oluşturuldu
     const { data: cs } = await db.from("customers").select("id, first_name, last_name, phone, locale, nationality, is_blocked, gender");
-    const list = ((cs ?? []) as Cust[]).filter((c) => (h.women ? genderOf(c) === "f" : true) && (h.trOnly ? confidentLocale(c) === "tr" : true));
+    const list = ((cs ?? []) as Cust[]).filter((c) => (h.women ? genderOf(c) === "f" : true) && (h.trOnly ? confidentLocale(c) === "tr" : true) && (h.lang ? confidentLocale(c) === h.lang : true));
     // Kişi sayısı bir günde gönderilebilecekten fazlaysa bir gün önceden başla
     if (h.daysBefore === 1 && list.length <= HOLIDAY_PER_DAY) continue;
     if (h.daysBefore === 0 && istHour(now) < 10) continue;
+    const before = out.length;
     for (const c of list) add(`${h.kind}:${h.year}:${c.id}`, h.kind, c, null, () => ({ yil: h.kind === "holiday_newyear" ? String(Number(h.year) + 1) : "" }));
+    const media = HOLIDAY_MEDIA[`${h.kind}:${h.year}`];
+    if (media) for (let i = before; i < out.length; i++) Object.assign(out[i], media);
   }
 
   if (!out.length) return { queued: 0 };

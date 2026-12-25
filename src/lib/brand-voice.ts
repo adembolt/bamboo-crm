@@ -38,6 +38,16 @@ export function styleIssues(text: string, locale: MsgLocale = "tr"): string[] {
 
 /** Varsayılan şablonlar — Ayarlar'da "Bamboo üslubunu yükle" ile geri getirilir */
 export const DEFAULT_TEMPLATES: Record<MsgKind, Record<MsgLocale, string>> = {
+  holiday_christmas: {
+    tr: `Merhaba {ad} 🌸\n\nMutlu Noeller 🎄✨\n\nSevdiklerinizle birlikte sıcacık ve huzurlu bir Noel geçirmenizi dileriz. Bamboo ailesinin bir parçası olduğunuz için teşekkür ederiz 💚\n\nSevgilerimizle,\nBamboo Beauty Lifes 🌿`,
+    en: `Hello {ad} 🌸\n\nMerry Christmas 🎄✨\n\nWishing you a warm and peaceful Christmas surrounded by your loved ones. Thank you for being part of the Bamboo family 💚\n\nWarm regards,\nBamboo Beauty Lifes 🌿`,
+    ru: `Здравствуйте, {ad} 🌸\n\nС Рождеством 🎄✨\n\nЖелаем вам тёплого и спокойного Рождества в кругу близких. Спасибо, что вы с нами 💚\n\nС теплом,\nBamboo Beauty Lifes 🌿`,
+  },
+  holiday_orthodox: {
+    tr: `Merhaba {ad} 🌸\n\nNoeliniz kutlu olsun 🎄✨\n\nSevdiklerinizle birlikte sıcaklık, ışık ve mutluluk dolu bir bayram dileriz. Bizimle olduğunuz için teşekkür ederiz 💚\n\nSevgilerimizle,\nBamboo Beauty Lifes 🌿`,
+    en: `Hello {ad} 🌸\n\nMerry Orthodox Christmas 🎄✨\n\nWishing you warmth, light and joy with your loved ones. Thank you for being with us 💚\n\nWarm regards,\nBamboo Beauty Lifes 🌿`,
+    ru: `Здравствуйте, {ad} 🌸\n\nС Рождеством Христовым 🎄✨\n\nЖелаем вам тепла, света и радости в кругу близких. Спасибо, что вы с нами 💚\n\nС теплом,\nBamboo Beauty Lifes 🌿`,
+  },
   holiday_newyear: {
     tr: `Merhaba {ad} 🌸
 

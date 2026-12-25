@@ -1,7 +1,7 @@
 /* Mesaj şablonları: değişken doldurma, dil seçimi, WhatsApp tıkla-gönder bağlantısı. */
 import { fmtDate, fmtTime } from "@/lib/format";
 
-export type MsgKind = "reminder" | "thanks" | "birthday" | "winback" | "online_confirmed" | "created" | "cancelled" | "rebook" | "rescheduled" | "holiday_newyear" | "holiday_valentine" | "holiday_womens" | "holiday_mothers" | "holiday_ramazan" | "holiday_kurban";
+export type MsgKind = "reminder" | "thanks" | "birthday" | "winback" | "online_confirmed" | "created" | "cancelled" | "rebook" | "rescheduled" | "holiday_newyear" | "holiday_valentine" | "holiday_womens" | "holiday_mothers" | "holiday_ramazan" | "holiday_kurban" | "holiday_christmas" | "holiday_orthodox";
 export type MsgLocale = "tr" | "en" | "ru";
 /** Günlük listeler (Sohbetler sayfası) */
 export const KINDS: { key: MsgKind; label: string; hint: string }[] = [
@@ -26,6 +26,8 @@ export const HOLIDAY_KINDS: { key: MsgKind; label: string; hint: string }[] = [
   { key: "holiday_mothers", label: "Anneler Günü", hint: "Mayıs'ın 2. pazarı, kadın müşterilere" },
   { key: "holiday_ramazan", label: "Ramazan Bayramı", hint: "Bayramın 1. günü, Türk müşterilere" },
   { key: "holiday_kurban", label: "Kurban Bayramı", hint: "Bayramın 1. günü, Türk müşterilere" },
+  { key: "holiday_christmas", label: "Noel", hint: "25 Aralık, İngilizce konuşan müşterilere" },
+  { key: "holiday_orthodox", label: "Ortodoks Noeli", hint: "7 Ocak, Rusça konuşan müşterilere" },
 ];
 export const ALL_KINDS = [...KINDS, ...EVENT_KINDS, ...HOLIDAY_KINDS];
 export const VARS = ["{ad}", "{tarih}", "{saat}", "{hizmetler}", "{personel}", "{toplam}", "{salon}", "{yorum_link}", "{son_ziyaret}", "{randevu_link}", "{yil}"];
