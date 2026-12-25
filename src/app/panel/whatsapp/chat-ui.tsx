@@ -54,7 +54,7 @@ function Ticks({ m }: { m: Msg }) {
 
 function Media({ m }: { m: Msg }) {
   const t = useT();
-  if (!m.hasMedia) return m.kind !== "text" && KIND_LABEL[m.kind] ? <div className="text-xs text-[#667781]">{t(KIND_LABEL[m.kind])}{m.fileName ? ` · ${m.fileName}` : ""}</div> : null;
+  if (!m.hasMedia) return m.kind !== "text" && m.kind !== "location" && m.kind !== "contact" && KIND_LABEL[m.kind] ? <div className="text-xs text-[#667781]">{t(KIND_LABEL[m.kind])}{m.fileName ? ` · ${m.fileName}` : ""}</div> : null;
   const src = `/api/wa/media/${m.id}`;
   // eslint-disable-next-line @next/next/no-img-element
   if (m.kind === "image" || m.kind === "sticker") return <a href={src} target="_blank" rel="noreferrer"><img src={src} alt={t(KIND_LABEL[m.kind])} loading="lazy" className={`rounded-md ${m.kind === "sticker" ? "max-w-[140px]" : "max-w-full max-h-[320px] object-cover"}`} /></a>;
