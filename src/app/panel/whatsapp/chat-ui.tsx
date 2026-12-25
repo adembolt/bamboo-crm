@@ -81,6 +81,7 @@ export function ChatUI({ rows, sel, msgs, peer, quick }: { rows: ChatRow[]; sel:
   const fileRef = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState<Msg | null>(null);
   const [showQuick, setShowQuick] = useState(false);
+  const [askLoc, setAskLoc] = useState(false);
   const [qForm, setQForm] = useState<{ title: string; body: string } | null>(null);
   const [rec, setRec] = useState<{ sec: number } | null>(null);
   const [voice, setVoice] = useState<{ file: File; url: string } | null>(null);
@@ -187,6 +188,8 @@ export function ChatUI({ rows, sel, msgs, peer, quick }: { rows: ChatRow[]; sel:
     if (!confirm(t("Bu hazır cevap silinsin mi?"))) return;
     start(async () => { const r = await deleteQuickReply(q.id); if (!r.ok) setErr(t(r.error)); else router.refresh(); });
   };
+
+  const sendLocation = () => { const fd = new FormData(); fd.set("action", "location"); post(fd, () => setAskLoc(false)); };
 
   const addEmoji = (e: string) => {
     const ta = taRef.current;
@@ -311,6 +314,13 @@ export function ChatUI({ rows, sel, msgs, peer, quick }: { rows: ChatRow[]; sel:
                   {!quick.length && !qForm && <p className="text-xs text-muted px-1 py-2">{t("Henüz hazır cevap yok. “+ Yeni” ile adres, çalışma saatleri gibi sık yazdığınız mesajları ekleyin.")}</p>}
                 </div>
               )}
+              {askLoc && (
+                <div className="flex items-center gap-2 rounded bg-sunk px-2 py-1.5 text-xs">
+                  <span className="flex-1">📍 {t("Salonun konumu (WhatsApp konum kartı + Google Maps bağlantısı) gönderilsin mi?")}</span>
+                  <button type="button" className="btn ghost sm" onClick={() => setAskLoc(false)}>{t("Vazgeç")}</button>
+                  <button type="button" className="btn sm" disabled={pending} onClick={sendLocation}>{t("Gönder")}</button>
+                </div>
+              )}
               {reply && (
                 <div className="flex items-start gap-2 rounded border-l-4 border-[#25d366] bg-sunk px-2 py-1 text-xs">
                   <span className="flex-1 line-clamp-2">{reply.body || t(KIND_LABEL[reply.kind] ?? "")}</span>
@@ -342,6 +352,7 @@ export function ChatUI({ rows, sel, msgs, peer, quick }: { rows: ChatRow[]; sel:
               <div className="flex gap-1.5 items-end">
                 <button type="button" className="btn ghost sm text-lg" aria-label={t("Emoji")} onClick={() => { setShowEmoji((x) => !x); setShowQuick(false); }}>😊</button>
                 <button type="button" className="btn ghost sm text-lg" aria-label={t("Hazır cevaplar")} title={t("Hazır cevaplar")} onClick={() => { setShowQuick((x) => !x); setShowEmoji(false); }}>⚡</button>
+                <button type="button" className="btn ghost sm text-lg" aria-label={t("Salonun konumunu gönder")} title={t("Salonun konumunu gönder")} disabled={!!editing} onClick={() => { setAskLoc((x) => !x); setShowQuick(false); setShowEmoji(false); }}>📍</button>
                 <button type="button" className="btn ghost sm text-lg" aria-label={t("Dosya ekle")} disabled={!!editing} onClick={() => fileRef.current?.click()}>📎</button>
                 <input ref={fileRef} type="file" hidden accept="image/*,video/*,audio/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt" onChange={(e) => { const f = e.target.files?.[0]; if (f) pick(f); e.target.value = ""; }} />
                 <span className="inp flex-1"><textarea ref={taRef} rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder={file ? t("Açıklama ekleyin (isteğe bağlı)") : t("Mesaj yazın… (Enter: gönder, Shift+Enter: yeni satır)")}
