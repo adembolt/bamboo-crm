@@ -220,13 +220,17 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
     start(async () => {
       const cid = await resolveCustomer(); if (cid === false) return;
       let vid = visitId;
+      // Oda doluysa uyar; kullanıcı onaylarsa yine de kaydet
+      const askRoom = (r: { ok: false; error: string; roomConflict?: boolean }) => !!r.roomConflict && window.confirm(`⚠ ${r.error}\n\n${t("Yine de kaydedilsin mi?")}`);
       if (!vid) {
         const { visitId: _omit, ...rest } = payload(cid); void _omit;
-        const r = await createVisit(rest);
+        let r = await createVisit(rest);
+        if (!r.ok && askRoom(r)) r = await createVisit({ ...rest, forceRoom: true });
         if (!r.ok) { setErr(r.error); return; }
         vid = r.visitId;
       } else {
-        const r = await saveVisit(payload(cid));
+        let r = await saveVisit(payload(cid));
+        if (!r.ok && askRoom(r)) r = await saveVisit({ ...payload(cid), forceRoom: true });
         if (!r.ok) { setErr(r.error); return; }
       }
       for (const f of newFiles) { const e = await uploadNow(f, cid, vid); if (e) { setErr(e); return; } }

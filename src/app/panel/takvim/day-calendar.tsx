@@ -265,7 +265,10 @@ export function DayCalendar(props: {
   function doMove() {
     const d = confirmMove; if (!d) return;
     startMove(async () => {
-      const r = d.mode === "move" ? await moveItem(d.it.id, d.curDate, hhmm(d.curMin), d.curStaff) : await resizeItem(d.it.id, d.curDur);
+      let r = d.mode === "move" ? await moveItem(d.it.id, d.curDate, hhmm(d.curMin), d.curStaff) : await resizeItem(d.it.id, d.curDur);
+      if (!r.ok && "roomConflict" in r && r.roomConflict && window.confirm(`⚠ ${r.error}\n\n${t("Yine de kaydedilsin mi?")}`)) {
+        r = d.mode === "move" ? await moveItem(d.it.id, d.curDate, hhmm(d.curMin), d.curStaff, true) : await resizeItem(d.it.id, d.curDur, true);
+      }
       if (!r.ok) { setMoveErr(r.error); return; }
       setConfirmMove(null); router.refresh();
     });
@@ -438,10 +441,10 @@ export function DayCalendar(props: {
                       backgroundImage: it.break_min > 0 ? `repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--muted) 25%, transparent) 5px 7px)` : undefined,
                       backgroundSize: it.break_min > 0 ? `100% ${it.break_min * ppm}px` : undefined,
                       backgroundPosition: "bottom", backgroundRepeat: "no-repeat",
-                      borderColor: "transparent", borderLeftWidth: 0,
+                      borderColor: it.room_conflict ? "var(--bad)" : "transparent", borderLeftWidth: 0, borderWidth: it.room_conflict ? 2 : undefined,
                       color: it.status !== "no_show" && !it.visit.color ? "var(--sage-ink)" : undefined,
                     }}
-                    title={[`${it.first_visit ? "★ " + t("Yeni müşteri") + " · " : ""}${c ? fullName(c) : t("Müşteri yok")}${c?.phone ? " · " + c.phone : ""}`, `${fmtTime(it.starts_at)}–${fmtTime(it.ends_at)} · ${svcName(it)}`, `${t(STATUS_LABEL[it.status])}${it.price ? " · " + money(Number(it.price) - Number(it.discount || 0)) : ""}`, it.visit.notes || it.notes || ""].filter(Boolean).join("\n")}
+                    title={[`${it.first_visit ? "★ " + t("Yeni müşteri") + " · " : ""}${c ? fullName(c) : t("Müşteri yok")}${c?.phone ? " · " + c.phone : ""}`, `${fmtTime(it.starts_at)}–${fmtTime(it.ends_at)} · ${svcName(it)}`, `${t(STATUS_LABEL[it.status])}${it.price ? " · " + money(Number(it.price) - Number(it.discount || 0)) : ""}`, it.room ? `${it.room_conflict ? "⚠ " + t("Oda çakışması") + ": " : "🚪 "}${it.room}` : "", it.visit.notes || it.notes || ""].filter(Boolean).join("\n")}
                   >
                     {isMobile && hh < 40 ? (
                       <div className="text-[12.5px] leading-tight flex items-center gap-1 min-w-0">
@@ -455,6 +458,7 @@ export function DayCalendar(props: {
                         <span className="ml-auto flex-none flex items-center gap-1">
                           {(it.notes || it.visit.notes) && <span aria-label={t("Not")} className="w-4 h-4 rounded-full grid place-items-center bg-white/90 text-[9px]" style={{ color: "var(--sage-ink)" }}>✎</span>}
                           {it.visit.source === "online" && <span aria-label={t("Online randevu")} className="text-[11px]">🌐</span>}
+                          {it.room_conflict && <RoomWarn room={it.room ?? ""} t={t} />}
                           <StatusDot status={it.status} t={t} />
                         </span>
                       </div>
@@ -471,12 +475,14 @@ export function DayCalendar(props: {
                         {(it.notes || it.visit.notes) && <span title={it.visit.notes || it.notes}>✎</span>}
                         {it.visit.source === "online" && <span title={t("Online randevu")}>🌐</span>}
                         {it.first_visit && <NewBadge t={t} />}
+                        {it.room_conflict && <RoomWarn room={it.room ?? ""} t={t} />}
                         <StatusDot status={it.status} t={t} />
                       </span>
                     </div>
                     <div className={`text-[13px] font-bold leading-tight ${hh >= 64 ? "line-clamp-2 break-words" : "truncate"}`}>{c ? fullName(c) : t("Müşteri yok")}</div>
                     {c?.phone && hh >= 50 && <div className="text-[12px] num leading-tight truncate opacity-85">{c.phone}</div>}
                     {hh >= 64 && <div className={`text-[12px] leading-tight opacity-85 break-words ${hh >= 130 ? "line-clamp-5" : hh >= 95 ? "line-clamp-3" : "line-clamp-1"}`}>{svcName(it)}</div>}
+                    {it.room && hh >= 86 && <div className={`text-[11px] leading-tight truncate ${it.room_conflict ? "text-bad font-bold" : "opacity-70"}`}>{it.room_conflict ? "⚠" : "🚪"} {it.room}</div>}
                     </>}
                     {canDrag && <span aria-hidden onPointerDown={(e) => beginDrag(e, it, "resize")} className="absolute left-0 right-0 bottom-0 h-1.5 cursor-ns-resize" title={t("Süreyi değiştirmek için sürükleyin")} />}
                   </button>
@@ -649,4 +655,9 @@ function NewBadge({ t }: { t: (s: string) => string }) {
 function StatusDot({ status, t }: { status: string; t: (s: string) => string }) {
   const st = STATUS_STYLE[status] ?? STATUS_STYLE.confirmed;
   return <span title={t(STATUS_LABEL[status] ?? status)} aria-label={t(STATUS_LABEL[status] ?? status)} className="flex-none w-3.5 h-3.5 mt-px rounded-full grid place-items-center text-[9px] font-black leading-none" style={{ background: st.bg, color: st.fg }}>{st.ch}</span>;
+}
+
+/* Oda çakışması işareti: aynı saatte aynı odada kapasiteden fazla işlem */
+function RoomWarn({ room, t }: { room: string; t: (s: string, v?: Record<string, string | number>) => string }) {
+  return <span title={`${t("Oda çakışması")}: ${room}`} aria-label={t("Oda çakışması")} className="flex-none rounded px-1 text-[10px] font-bold leading-[14px] bg-[var(--bad)] text-white">⚠ {t("Oda")}</span>;
 }

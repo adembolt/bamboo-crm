@@ -4,10 +4,10 @@ import { requireOps } from "@/lib/auth";
 import { localToIso, normalizePhone } from "@/lib/format";
 import type { VisitStatus } from "@/lib/database.types";
 import { getT } from "@/lib/i18n/server";
-import { pickResource } from "@/lib/resources";
+import { pickResource, roomConflictText } from "@/lib/resources";
 import { serverFlexPrice } from "@/lib/flex-price-server";
 
-type Result = { ok: true; visitId: string; itemId: string } | { ok: false; error: string };
+type Result = { ok: true; visitId: string; itemId: string } | { ok: false; error: string; roomConflict?: boolean };
 
 export type NewItemInput = {
   date: string;            // YYYY-MM-DD
@@ -19,6 +19,7 @@ export type NewItemInput = {
   customerId?: string | null;
   newCustomer?: { first_name: string; last_name: string; phone: string; locale?: string } | null;
   visitId?: string | null; // mevcut ziyarete ekle
+  forceRoom?: boolean; // oda doluyken "Yine de kaydet"
 };
 
 /**
@@ -45,7 +46,7 @@ export async function addVisitItem(input: NewItemInput): Promise<Result> {
   const startsAt = localToIso(input.date, input.startHHMM);
   const endsAt = new Date(new Date(startsAt).getTime() + (service.duration_min + service.buffer_min) * 60000).toISOString();
   const room = await pickResource(supabase, service.id, startsAt, endsAt);
-  if (!room.ok) return { ok: false, error: t("Bu saatte kabin dolu: {name}", { name: room.names }) };
+  if (!room.ok && !input.forceRoom) return { ok: false, error: roomConflictText(t, room), roomConflict: true };
 
   // Müşteri
   let customerId = input.customerId ?? null;
@@ -165,7 +166,7 @@ export async function deleteItem(itemId: string) {
   return { ok: true as const };
 }
 
-export async function moveItem(itemId: string, date: string, startHHMM: string, staffId: string | null) {
+export async function moveItem(itemId: string, date: string, startHHMM: string, staffId: string | null, forceRoom = false) {
   const { supabase } = await requireOps();
   const t = await getT();
   const { data: item } = await supabase.from("visit_items").select("starts_at, ends_at, visit_id, service_id, resource_id").eq("id", itemId).single();
@@ -176,7 +177,7 @@ export async function moveItem(itemId: string, date: string, startHHMM: string, 
   const startsAt = localToIso(date, startHHMM);
   const endsAt = new Date(new Date(startsAt).getTime() + dur).toISOString();
   const room = await pickResource(supabase, item.service_id, startsAt, endsAt, itemId, item.resource_id);
-  if (!room.ok) return { ok: false as const, error: t("Bu saatte kabin dolu: {name}", { name: room.names }) };
+  if (!room.ok && !forceRoom) return { ok: false as const, error: roomConflictText(t, room), roomConflict: true as const };
   const { error } = await supabase.from("visit_items").update({ starts_at: startsAt, ends_at: endsAt, staff_id: staffId, resource_id: room.resourceId ?? item.resource_id }).eq("id", itemId);
   if (error) {
     return { ok: false as const, error: error.message.includes("overlap") ? t("O saatte personel dolu.") : error.message };
@@ -187,7 +188,7 @@ export async function moveItem(itemId: string, date: string, startHHMM: string, 
 }
 
 /** Takvimde kartın alt kenarından sürükleyerek süre değiştirme */
-export async function resizeItem(itemId: string, durationMin: number) {
+export async function resizeItem(itemId: string, durationMin: number, forceRoom = false) {
   const { supabase } = await requireOps();
   const t = await getT();
   if (!(durationMin >= 5 && durationMin <= 12 * 60)) return { ok: false as const, error: t("Süre geçersiz.") };
@@ -197,7 +198,7 @@ export async function resizeItem(itemId: string, durationMin: number) {
   if (count) return { ok: false as const, error: t("Ödemesi alınmış randevu değiştirilemez. Önce kasadan satışı iptal edin.") };
   const endsAt = new Date(new Date(item.starts_at).getTime() + durationMin * 60000).toISOString();
   const room = await pickResource(supabase, item.service_id, item.starts_at, endsAt, itemId, item.resource_id);
-  if (!room.ok) return { ok: false as const, error: t("Bu saatte kabin dolu: {name}", { name: room.names }) };
+  if (!room.ok && !forceRoom) return { ok: false as const, error: roomConflictText(t, room), roomConflict: true as const };
   const { error } = await supabase.from("visit_items").update({ ends_at: endsAt, resource_id: room.resourceId ?? item.resource_id }).eq("id", itemId);
   if (error) return { ok: false as const, error: error.message.includes("overlap") ? t("O saatte personel dolu.") : error.message };
   revalidatePath("/panel/takvim");

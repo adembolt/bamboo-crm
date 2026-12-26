@@ -5,7 +5,7 @@ import { requireOps, requireManager } from "@/lib/auth";
 import { localToIso, todayIso, normalizePhone } from "@/lib/format";
 import type { VisitStatus } from "@/lib/database.types";
 import { getT } from "@/lib/i18n/server";
-import { pickResource } from "@/lib/resources";
+import { pickResource, roomConflictText } from "@/lib/resources";
 import { createAdminClient } from "@/lib/supabase/server";
 
 /** Personel girişi: ziyarette başka personelin etkin hizmeti var mı (tümünü görmek için yönetici istemcisi) */
@@ -70,6 +70,8 @@ export type SaveLine = { id?: string; serviceId: string | null; serviceName: str
 export type SaveVisitInput = {
   visitId: string; date: string; lines: SaveLine[]; customerId: string | null; isAnonymous: boolean;
   status: VisitStatus; notes: string; color: string; remindOffsets: number[]; remindConfirm: boolean; reviewRequest: string; promoCode: string; breakMin: number;
+  /** oda doluyken kullanıcı "Yine de kaydet" dedi */
+  forceRoom?: boolean;
 };
 
 async function audit(action: string, visitId: string, diff: unknown) {
@@ -96,6 +98,25 @@ export async function saveVisit(input: SaveVisitInput) {
   // personel: erişim yukarıda doğrulandı; kabin/çakışma kontrolleri tüm salonu görebilsin diye yazma yönetici istemcisiyle
   const supabase = staffId ? createAdminClient() : userDb;
 
+  // Oda kontrolü (iptal edilmemiş randevularda): aynı saatte aynı odada başka işlem varsa uyar
+  const roomOf: (string | null)[] = [];
+  {
+    const ord = lines.map((l, i) => ({ l, i })).sort((a, b) => a.l.time.localeCompare(b.l.time));
+    const lastI = ord[ord.length - 1].i;
+    const conflicts: string[] = [];
+    const { data: cur } = await supabase.from("visit_items").select("id, resource_id").eq("visit_id", input.visitId);
+    const curRoom = new Map((cur ?? []).map((x) => [x.id, x.resource_id]));
+    for (const [i, l] of lines.entries()) {
+      if (input.status === "cancelled" || input.status === "no_show") { roomOf[i] = l.id ? curRoom.get(l.id) ?? null : null; continue; }
+      const starts = localToIso(input.date, l.time);
+      const ends = new Date(new Date(starts).getTime() + (l.duration + (i === lastI ? Math.max(0, input.breakMin) : 0)) * 60000).toISOString();
+      const room = await pickResource(supabase, l.serviceId, starts, ends, null, l.id ? curRoom.get(l.id) ?? null : null, input.visitId);
+      roomOf[i] = room.resourceId;
+      if (!room.ok) conflicts.push(roomConflictText(t, room, l.time));
+    }
+    if (conflicts.length && !input.forceRoom) return { ok: false as const, error: conflicts.join("\n"), roomConflict: true as const };
+  }
+
   const { error: ve } = await supabase.from("visits").update({
     visit_date: input.date, customer_id: input.isAnonymous ? null : input.customerId, is_anonymous: input.isAnonymous, status: input.status,
     notes: input.notes, color: input.color, remind_offsets: input.remindOffsets, remind_confirm: input.remindConfirm,
@@ -118,7 +139,7 @@ export async function saveVisit(input: SaveVisitInput) {
     const brk = i === lastIdx ? Math.max(0, input.breakMin) : 0;
     const starts = localToIso(input.date, l.time);
     const ends = new Date(new Date(starts).getTime() + (l.duration + brk) * 60000).toISOString();
-    const row = { service_id: l.serviceId, service_name: l.serviceName.trim().slice(0, 200), staff_id: l.staffId, starts_at: starts, ends_at: ends, price: Math.max(0, l.price), discount: Math.max(0, Math.min(l.price, l.discount)), break_min: brk, status: itemStatus };
+    const row = { service_id: l.serviceId, service_name: l.serviceName.trim().slice(0, 200), staff_id: l.staffId, starts_at: starts, ends_at: ends, resource_id: roomOf[i] ?? null, price: Math.max(0, l.price), discount: Math.max(0, Math.min(l.price, l.discount)), break_min: brk, status: itemStatus };
     const { error } = l.id ? await supabase.from("visit_items").update(row).eq("id", l.id) : await supabase.from("visit_items").insert({ ...row, visit_id: input.visitId });
     if (error) {
       // geri al: kalanları eski durumlarına döndür
@@ -189,8 +210,8 @@ export async function createVisit(input: Omit<SaveVisitInput, "visitId">) {
     const brk = i === lastIdx ? Math.max(0, input.breakMin) : 0;
     const starts = localToIso(input.date, l.time);
     const ends = new Date(new Date(starts).getTime() + (l.duration + brk) * 60000).toISOString();
-    const room = await pickResource(supabase, l.serviceId, starts, ends);
-    if (!room.ok) { await undo(); return { ok: false as const, error: t("Bu saatte kabin dolu: {name}", { name: room.names }) }; }
+    const room = await pickResource(supabase, l.serviceId, starts, ends, null, null, visitId);
+    if (!room.ok && !input.forceRoom) { await undo(); return { ok: false as const, error: roomConflictText(t, room, l.time), roomConflict: true as const }; }
     const { data: it, error } = await supabase.from("visit_items").insert({
       visit_id: visitId, service_id: l.serviceId, service_name: l.serviceName.trim().slice(0, 200), staff_id: l.staffId, starts_at: starts, ends_at: ends,
       resource_id: room.resourceId, price: Math.max(0, l.price), discount: Math.max(0, Math.min(l.price, l.discount)), break_min: brk, status: "confirmed",

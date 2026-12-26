@@ -15,6 +15,11 @@ export type DayItem = {
   status: VisitStatus;
   notes: string;
   break_min: number;
+  resource_id?: string | null;
+  /** odanın adı (takvim kartında gösterilir) */
+  room?: string | null;
+  /** aynı saatte aynı odada kapasiteden fazla işlem var */
+  room_conflict?: boolean;
   /** müşterinin ilk randevusu (DIKIDI "New customer" etiketi) */
   first_visit?: boolean;
   visit: {
@@ -38,7 +43,7 @@ export async function loadDay(supabase: SupabaseClient<Database>, isoDate: strin
     supabase
       .from("visit_items")
       .select(
-        "id, visit_id, service_id, service_name, staff_id, starts_at, ends_at, price, discount, status, notes, break_min, visit:visits!inner(id, color, status, source, notes, discount_percent, customer:customers(id, first_name, last_name, phone, tags, no_show_count))",
+        "id, visit_id, service_id, service_name, staff_id, starts_at, ends_at, price, discount, status, notes, break_min, resource_id, visit:visits!inner(id, color, status, source, notes, discount_percent, customer:customers(id, first_name, last_name, phone, tags, no_show_count))",
       )
       .gte("starts_at", dayStart)
       .lte("starts_at", dayEnd)
@@ -63,6 +68,28 @@ export async function loadDay(supabase: SupabaseClient<Database>, isoDate: strin
       }
     }
     for (const it of items) { const cid = it.visit.customer?.id; if (cid && it.status !== "cancelled" && firstOf.get(cid)?.id === it.visit_id) it.first_visit = true; }
+  }
+
+  // Oda adı ve oda çakışması (aynı saatte aynı odada kapasiteden fazla işlem)
+  const roomIds = [...new Set(items.map((i) => i.resource_id).filter(Boolean) as string[])];
+  if (roomIds.length) {
+    const { data: rooms } = await supabase.from("resources").select("id, name, capacity").in("id", roomIds);
+    const R = new Map((rooms ?? []).map((r) => [r.id, r]));
+    const live = items.filter((i) => i.resource_id && !["cancelled", "no_show"].includes(i.status));
+    for (const it of live) {
+      const r = R.get(it.resource_id!); if (!r) continue;
+      it.room = r.name;
+      const a = new Date(it.starts_at).getTime(), b = new Date(it.ends_at).getTime();
+      // bu kalemin süresi içinde aynı anda odada bulunan en fazla kişi sayısı
+      const others = live.filter((o) => o.id !== it.id && o.resource_id === it.resource_id && new Date(o.starts_at).getTime() < b && new Date(o.ends_at).getTime() > a);
+      let peak = 0;
+      for (const o of others) {
+        const t0 = Math.max(a, new Date(o.starts_at).getTime());
+        const at = others.filter((x) => new Date(x.starts_at).getTime() <= t0 && new Date(x.ends_at).getTime() > t0).length;
+        peak = Math.max(peak, at);
+      }
+      if (peak + 1 > Math.max(1, r.capacity)) it.room_conflict = true;
+    }
   }
 
   return {
