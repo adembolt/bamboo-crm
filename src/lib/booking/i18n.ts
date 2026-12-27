@@ -21,6 +21,7 @@ const dict = {
     errPhone: "Geçerli bir telefon girin.", errName: "Adınızı girin.", errSlot: "Bu saat az önce doldu, lütfen başka bir saat seçin.", errGeneric: "Bir hata oluştu, lütfen tekrar deneyin.",
     weekdays: ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"],
     whatsapp: "WhatsApp ile yazın",
+    chooseCategory: "Ne yaptırmak istersiniz?", heroText: "Kendinize ayırdığınız zaman burada başlıyor.", all: "Tümü", campaign: "Kampanya", nothing: "Aradığınız hizmet bulunamadı.", searchResults: "Arama sonuçları", chooseStaff: "Uzmanınızı seçin", pickTime: "Saat seçin", morning: "Sabah", afternoon: "Öğleden sonra", evening: "Akşam", today: "Bugün", tomorrow: "Yarın", nextFree: "En yakın uygun günü bul", months: ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"],
     duration: "Süre",
   },
   en: {
@@ -42,6 +43,7 @@ const dict = {
     errPhone: "Enter a valid phone number.", errName: "Enter your name.", errSlot: "This time slot has just been taken. Please choose another one.", errGeneric: "Something went wrong. Please try again.",
     weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
     whatsapp: "Message us on WhatsApp",
+    chooseCategory: "What would you like to book?", heroText: "Your time for yourself starts here.", all: "All", campaign: "Offer", nothing: "No matching service found.", searchResults: "Search results", chooseStaff: "Choose your specialist", pickTime: "Choose a time", morning: "Morning", afternoon: "Afternoon", evening: "Evening", today: "Today", tomorrow: "Tomorrow", nextFree: "Find the next available day", months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
     duration: "Duration",
   },
   ru: {
@@ -63,6 +65,7 @@ const dict = {
     errPhone: "Введите корректный номер телефона.", errName: "Введите имя.", errSlot: "Это время только что заняли, выберите другое.", errGeneric: "Произошла ошибка, попробуйте ещё раз.",
     weekdays: ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"],
     whatsapp: "Написать в WhatsApp",
+    chooseCategory: "Что вас интересует?", heroText: "Время для себя начинается здесь.", all: "Все", campaign: "Акция", nothing: "Услуга не найдена.", searchResults: "Результаты поиска", chooseStaff: "Выберите специалиста", pickTime: "Выберите время", morning: "Утро", afternoon: "День", evening: "Вечер", today: "Сегодня", tomorrow: "Завтра", nextFree: "Найти ближайший свободный день", months: ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"],
     duration: "Длительность",
   },
 } satisfies Record<Lang, Record<string, string | string[]>>;
