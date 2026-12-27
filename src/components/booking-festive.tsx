@@ -1,8 +1,8 @@
 import type { Lang } from "@/lib/booking/i18n";
 
 /* Online randevu sayfası için Noel ve yılbaşı süsü.
-   15 Aralık – 7 Ocak arası (İstanbul saatiyle) kendiliğinden görünür, sonra kendiliğinden kalkar
-   (7 Ocak: Ortodoks Noeli, Rus misafirler için).
+   15 Aralık – 31 Ocak arası (İstanbul saatiyle) kendiliğinden görünür, sonra kendiliğinden kalkar (Adem, 27.12.2026).
+   Noel tebriği 7 Ocak'a kadar (Ortodoks Noeli), sonra yalnız yeni yıl dileği yazar.
    Süsler tıklamayı engellemez ve formun üstüne binmez; yalnız geniş ekranlarda kenarlarda ağaç ve süs topları çıkar.
    Hareketi azaltma tercihi olan cihazlarda kar ve sallanma durur. */
 
@@ -12,7 +12,7 @@ const TREE_W = 560, TREE_H = 1107, TREE_CENTER = 0.64;
 export function inFestiveSeason(now = new Date()) {
   const [m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", month: "numeric", day: "numeric" })
     .formatToParts(now).filter((p) => p.type !== "literal").map((p) => Number(p.value));
-  return (m === 12 && d >= 15) || (m === 1 && d <= 7);
+  return (m === 12 && d >= 15) || m === 1;
 }
 
 function nextYear(now = new Date()) {
@@ -27,10 +27,23 @@ const GREETING: Record<Lang, (y: number) => { title: string; text: string }> = {
   ru: (y) => ({ title: "С Рождеством и Новым годом!", text: `Встречайте ${y} сияющими ✨ В праздники места быстро заканчиваются — записывайтесь заранее.` }),
 };
 
+const GREETING_JAN: Record<Lang, (y: number) => { title: string; text: string }> = {
+  tr: (y) => ({ title: "Mutlu Yıllar!", text: `${y}'ye ışıl ışıl başlayın ✨ Kendinize ayıracağınız zamanı şimdiden planlayın.` }),
+  en: (y) => ({ title: "Happy New Year!", text: `Start ${y} glowing ✨ Plan some time for yourself.` }),
+  ru: (y) => ({ title: "С Новым годом!", text: `Начните ${y} год сияющими ✨ Запланируйте время для себя.` }),
+};
+
+/** 8–31 Ocak: Noel geçti, yalnız yeni yıl dileği */
+function lateJanuary(now = new Date()) {
+  const [m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", month: "numeric", day: "numeric" })
+    .formatToParts(now).filter((p) => p.type !== "literal").map((p) => Number(p.value));
+  return m === 1 && d > 7;
+}
+
 /** Formun üstündeki tebrik kartı */
 export function FestiveGreeting({ lang }: { lang: Lang }) {
   if (!inFestiveSeason()) return null;
-  const g = GREETING[lang](nextYear());
+  const g = (lateJanuary() ? GREETING_JAN : GREETING)[lang](nextYear());
   return (
     <section className="rv-greet" aria-label={g.title}>
       <span className="rv-greet-icon" aria-hidden>🎄</span>
