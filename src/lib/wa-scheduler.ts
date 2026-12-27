@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { DEFAULT_TEMPLATES } from "@/lib/brand-voice";
 import { fmtForLocale, fmtTime, type Fill, type MsgKind, type MsgLocale } from "@/lib/messages";
 import { buildMessage, confidentLocale, genderOf } from "@/lib/msg-lang";
+import { messageServiceName } from "@/lib/booking/service-name";
 import { normalizePhone } from "@/lib/format";
 
 /* Otomatik WhatsApp mesajları (DIKIDI "Bildirim türleri" ile aynı kurallar):
@@ -109,7 +110,7 @@ async function run(db: Db) {
     return {
       tarih: fmtForLocale(first.starts_at, loc),
       saat: fmtTime(first.starts_at),
-      hizmetler: items.map((i) => (loc === "en" ? i.service?.name_en : loc === "ru" ? i.service?.name_ru : null) || i.service_name).join(", "),
+      hizmetler: items.map((i) => messageServiceName({ name_tr: i.service_name, name_en: i.service?.name_en, name_ru: i.service?.name_ru }, loc)).join(", "),
       personel: [...new Set(items.map((i) => i.staff?.full_name).filter(Boolean))].join(", "),
       randevu_link: `${PUBLIC}/randevu`,
     };
