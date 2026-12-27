@@ -1,4 +1,5 @@
 import type { Lang } from "@/lib/booking/i18n";
+import { bodyCare } from "@/lib/booking/body-care";
 
 /* Online randevu sayfası için hizmet adlarını okunur yazıma çevirir ("LAZER EPİLASYON TÜM YÜZ" → "Lazer Epilasyon Tüm Yüz").
    Yalnız görünümü değiştirir: CRM'deki hizmet adı, takvim ve raporlar aynı kalır. */
@@ -31,7 +32,16 @@ const OVERRIDES: Record<string, Partial<Record<Lang, string>>> = {
   "LAZER EPİLASYON KOLTUK ALTLAR": { tr: "Lazer Epilasyon Koltuk Altı" },
   "JAPAN MANİKÜRE": { tr: "Japon Manikür" },
   "RENKLİ BAZ İLE GÜÇLENDİRME": { en: "Strengthening with Color Base" },
-  "Posture Balance Massage (Lokal)": { en: "Posture Balance Massage (Local)" },
+  "Posture Balance Massage (Lokal)": { tr: "Posture Balance Vücut Bakımı (Bölgesel)", en: "Posture Balance Body Care (Local)" },
+  "Posture Balance Massage (Full body)": { tr: "Posture Balance Vücut Bakımı (Tüm Vücut)" },
+  "MODELING FACE MASSAGE": { tr: "Modeling Yüz Bakımı" },
+  "BAL LİFTİNG MASAJI": { tr: "Bal Lifting Yüz Bakımı", en: "Honey Lifting Face Care", ru: "Медовый лифтинг-уход за лицом" },
+  "FRANSIZ LENF DRENAJ MASAJI": { tr: "Fransız Lenf Drenaj Yüz Bakımı", en: "French Lymph Drainage Care for Face, Neck & Décolleté “Druessor”", ru: "Французский лимфодренажный уход за лицом, шеей и декольте «Druessor»" },
+  "TALKLI JACQUET MASAJI": { tr: "Talklı Jacquet Yüz Bakımı", en: "Jacquet Face Care with Talc", ru: "Уход за лицом Жаке с тальком" },
+  "AYAK MASAJI SPA": { tr: "Ayak SPA Bakımı", en: "Foot SPA Care", ru: "SPA-уход за стопами" },
+  "ÇOCUK MASAJI BÖLGESİ": { tr: "Çocuk Vücut Bakımı (Bölgesel)", en: "Children’s Body Care (Local)" },
+  "SELÜLİT KARŞITI MANUEL MASAJ tüm vücut": { tr: "Selülit Karşıtı Manuel Tüm Vücut Bakımı", en: "Anti-cellulite Manual Full Body Care" },
+  "Hamile Masajı": { en: "Prenatal Body Care" },
   "1 Body Care Consultant": { tr: "Vücut Bakım Danışmanlığı", en: "Body Care Consultation" },
 };
 
@@ -79,7 +89,7 @@ export function serviceLabel(row: Names, lang: Lang): { name: string; campaign: 
   const used = order.find((l) => src[l]?.trim()) ?? "tr";
   const raw = (src[used] ?? "").trim();
   const campaign = CAMPAIGN.test(raw) || CAMPAIGN.test(row.name_tr);
-  return { name: OVERRIDES[row.name_tr]?.[used] ?? prettify(raw.replace(CAMPAIGN, ""), used), campaign };
+  return { name: OVERRIDES[row.name_tr]?.[used] ?? bodyCare(prettify(raw.replace(CAMPAIGN, ""), used), used), campaign };
 }
 
 /** Tek başına alınmayan ek işlemler (söküm, krem, satış, tekrar kontrol…) listenin sonuna iner */
