@@ -19,7 +19,7 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import makeWASocket, { useMultiFileAuthState as loadMultiFileAuthState, DisconnectReason, Browsers, fetchLatestBaileysVersion, downloadMediaMessage } from "baileys";
 
-const BRIDGE_VERSION = "1.6.0";
+const BRIDGE_VERSION = "1.6.1";
 const HOME = process.env.BAMBOO_WA_HOME || path.join(os.homedir(), "BambooWhatsApp");
 const AUTH_DIR = path.join(HOME, "auth");
 const LOG_FILE = path.join(HOME, "bridge.log");
@@ -382,7 +382,20 @@ function collect(s, m) {
   if (jid.endsWith("@lid")) {
     const alt = k.remoteJidAlt || k.senderPn;
     if (alt && String(alt).includes("@s.whatsapp.net")) jid = String(alt);
-    else return; // telefon numarası bilinmiyor
+    else {
+      // Gizli numaralı (LID) kişi: numarayı WhatsApp'ın eşleme tablosundan çöz, sonra yeniden işle
+      if (m.__lidTried) { log("warn", "numarası çözülemeyen (LID) mesaj atlandı:", m.pushName || "", jid); return; }
+      m.__lidTried = true;
+      Promise.resolve(s.signalRepository?.lidMapping?.getPNForLID?.(jid))
+        .then((pn) => {
+          if (pn && String(pn).includes("@s.whatsapp.net")) {
+            m.key = { ...k, remoteJidAlt: String(pn).replace(/:\d+@/, "@") };
+            try { collect(s, m); } catch (e) { log("warn", "mesaj okunamadı:", e?.message || e); }
+          } else log("warn", "numarası çözülemeyen (LID) mesaj atlandı:", m.pushName || "", jid);
+        })
+        .catch((e) => log("warn", "LID çözülemedi:", e?.message || e));
+      return;
+    }
   }
   if (!jid.endsWith("@s.whatsapp.net")) return;
   const digits = jid.split("@")[0].split(":")[0].replace(/\D/g, "");
