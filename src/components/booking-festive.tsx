@@ -1,9 +1,10 @@
 import type { Lang } from "@/lib/booking/i18n";
+import { FestiveSnow } from "@/components/festive-snow";
 
 /* Online randevu sayfası için Noel ve yılbaşı süsü.
    15 Aralık – 31 Ocak arası (İstanbul saatiyle) kendiliğinden görünür, sonra kendiliğinden kalkar (Adem, 27.12.2026).
    Noel tebriği 7 Ocak'a kadar (Ortodoks Noeli), sonra yalnız yeni yıl dileği yazar.
-   Süsler tıklamayı engellemez ve formun üstüne binmez; yalnız geniş ekranlarda kenarlarda ağaç ve süs topları çıkar.
+   Süsler tıklamayı engellemez; kar sayfanın önünde ince ince yağar (festive-snow.tsx), diğerleri arkada kalır. Yalnız geniş ekranlarda kenarlarda ağaç ve süs topları çıkar.
    Hareketi azaltma tercihi olan cihazlarda kar ve sallanma durur. */
 
 const TREE = "https://www.bamboobeautylifes.com/wp-content/uploads/2026/11/xm-tree2-2026.webp";
@@ -81,10 +82,9 @@ const BAUBLES = [
 /** Sayfanın arka planı: ışık zinciri, kar, kenarlarda ağaç ve süs topları */
 export function FestiveBackdrop() {
   if (!inFestiveSeason()) return null;
-  const r = (i: number, n: number) => { const x = Math.sin(i * 9301 + n * 49297) * 233280; return x - Math.floor(x); };
-  const flakes = Array.from({ length: 22 }, (_, i) => ({ left: r(i, 1) * 100, size: 8 + r(i, 2) * 9, dur: 16 + r(i, 3) * 16, delay: -r(i, 4) * 30, drift: (r(i, 5) - 0.5) * 60, op: 0.35 + r(i, 6) * 0.3 }));
   const bulbs = ["#e63946", "#f4d35e", "#2a9d8f", "#4cc9f0", "#f28482", "#90be6d"];
   return (
+    <>
     <div className="rv-festive" aria-hidden>
       <div className="rv-glow" />
       <div className="rv-lights">
@@ -99,11 +99,8 @@ export function FestiveBackdrop() {
       ))}
       <Tree h={420} side="left" />
       <Tree h={300} side="right" />
-      <div className="rv-snow">
-        {flakes.map((f, i) => (
-          <span key={i} style={{ left: `${f.left}%`, fontSize: f.size, opacity: f.op, animationDuration: `${f.dur}s`, animationDelay: `${f.delay}s`, ["--drift" as string]: `${f.drift}px` }}>❄</span>
-        ))}
-      </div>
     </div>
+    <FestiveSnow />
+    </>
   );
 }
