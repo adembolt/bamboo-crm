@@ -74,8 +74,10 @@ export async function getSlots(opts: { serviceId: string; staffId: string | null
       ...(pendingReq ?? []).filter((r) => r.staff_id === sid || r.staff_id === null).map((r) => { const a = minutesOfDay(r.starts_at); return [a, a + ((r.service?.duration_min ?? 60) + (r.service?.buffer_min ?? 0))] as [number, number]; }),
     ];
     const need = needFor(sid);
-    for (const [ws, we] of windows) {
-      // personelin o günkü penceresi esas (uzatılmış mesai salon saatini aşabilir)
+    for (const [ps, pe] of windows) {
+      // Panelde personelin o günkü penceresi esas (uzatılmış mesai salon saatini aşabilir).
+      // Online sayfada salonun açılış–kapanış saatini aşmaz; işlem kapanışa kadar bitmeli (Adem, 27.12.2026).
+      const ws = panel ? ps : Math.max(ps, openMin), we = panel ? pe : Math.min(pe, closeMin);
       for (let t = Math.ceil(ws / step) * step; t + need <= we; t += step) {
         if (t <= nowMin) continue;
         const clash = blocks.some(([a, b]) => t < b && t + need > a);
