@@ -6,10 +6,23 @@ import { BookingWizard } from "./booking-wizard";
 import { BambooLogo } from "@/components/logo";
 import { FestiveBackdrop, FestiveGreeting } from "@/components/booking-festive";
 
+// Paylaşım önizlemesi (Instagram / WhatsApp / Facebook bağlantı kartı). Görsel herkese açık funnel adresinden okunur.
+const PUBLIC_BASE = "https://imac-imac.tailea0c4e.ts.net:8443";
+const OG_IMAGE = `${PUBLIC_BASE}/icons/og-randevu.jpg`;
 export const metadata: Metadata = {
+  metadataBase: new URL(PUBLIC_BASE),
   title: "Online Randevu · Bamboo Beauty Lifes",
-  description: "Bamboo Beauty Lifes — Marmaris güzellik salonu online randevu",
+  description: "Marmaris'te lüks güzellik ve spa · Masaj, cilt bakımı, lazer — saatinizi online seçin",
   robots: { index: true, follow: true },
+  openGraph: {
+    type: "website",
+    siteName: "Bamboo Beauty Lifes",
+    title: "Online Randevu · Bamboo Beauty Lifes",
+    description: "Marmaris'te lüks güzellik ve spa · Masaj, cilt bakımı, lazer — saatinizi online seçin",
+    url: `${PUBLIC_BASE}/randevu`,
+    images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: "Bamboo Beauty Lifes · Online Randevu" }],
+  },
+  twitter: { card: "summary_large_image", title: "Online Randevu · Bamboo Beauty Lifes", images: [OG_IMAGE] },
 };
 
 export default async function BookingPage({ searchParams }: PageProps<"/randevu">) {
