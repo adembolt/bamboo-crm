@@ -8,7 +8,7 @@ import { money, todayIso, addDays } from "@/lib/format";
 
 type Cat = { id: string; name_tr: string; name_en: string; name_ru: string; sort_order: number; color: string };
 type Svc = { id: string; category_id: string | null; name: string; campaign: boolean; search: string; body: boolean; duration_min: number; price: number; price_min: number | null; session_count: number };
-type StaffLite = { id: string; full_name: string; experience: string; title: string; languages: string[]; photo: string | null };
+type StaffLite = { id: string; name: string; experience: string; title: string; languages: string[]; photo: string | null };
 type Slot = { time: string; staffIds: string[] };
 
 const fold = (s: string) => s.replace(/[İIı]/g, "i").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
@@ -70,7 +70,7 @@ export function BookingWizard(props: { lang: Lang; categories: Cat[]; services: 
     return () => { alive = false; clearTimeout(reset); };
   }, [step, service, staffId, date]);
 
-  const staffName = (id: string | null) => staff.find((s) => s.id === id)?.full_name ?? d.anyStaff;
+  const staffName = (id: string | null) => staff.find((s) => s.id === id)?.name ?? d.anyStaff;
   const fmtDay = (iso: string) => { const dt = new Date(iso + "T12:00:00Z"); return { wd: d.weekdays[(dt.getUTCDay() + 6) % 7], day: dt.getUTCDate(), mon: d.months[dt.getUTCMonth()] }; };
 
   /** Seçili günden sonraki ilk boş günü arar */
@@ -179,8 +179,8 @@ export function BookingWizard(props: { lang: Lang; categories: Cat[]; services: 
             {staff.filter((s) => { const m = props.staffForService?.[service.id]; return !m?.length || m.includes(s.id); }).map((s) => (
               <button key={s.id} type="button" className="rv-person" onClick={() => { setStaffId(s.id); go(2); }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <span className="rv-face" aria-hidden>{s.photo ? <img src={s.photo} alt="" loading="lazy" /> : s.full_name.split(" ").map((p) => p[0]).join("").slice(0, 2)}</span>
-                <span className="min-w-0 flex-1"><b className="block text-base">{s.full_name}</b>{s.experience && <span className="rv-exp">{s.experience}</span>}<span className="text-sm text-muted">{s.title}{s.languages?.length ? ` · ${s.languages.join(" / ").toUpperCase()}` : ""}</span></span>
+                <span className="rv-face" aria-hidden>{s.photo ? <img src={s.photo} alt="" loading="lazy" /> : s.name.split(" ").map((p) => p[0]).join("").slice(0, 2)}</span>
+                <span className="min-w-0 flex-1"><b className="block text-base">{s.name}</b>{s.experience && <span className="rv-exp">{s.experience}</span>}<span className="text-sm text-muted">{s.title}{s.languages?.length ? ` · ${s.languages.join(" / ").toUpperCase()}` : ""}</span></span>
                 <span className="chev" aria-hidden>›</span>
               </button>
             ))}

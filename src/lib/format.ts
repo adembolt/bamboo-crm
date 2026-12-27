@@ -85,6 +85,13 @@ export function dikidiStaffName(s: string | null | undefined) {
   return parts.length > 1 ? [...parts.slice(1), parts[0]].join(" ") : parts.join(" ");
 }
 
+/** Müşterinin gördüğü yerlerde (online randevu, WhatsApp, yorum sayfası) personelin yalnız adı yazılır, soyadı yazılmaz.
+    "Adem Bilmez" → "Adem", "Ayşe Nur Kaya" → "Ayşe Nur", "Dilay" → "Dilay" */
+export function staffPublicName(s: string | null | undefined) {
+  const parts = (s ?? "").trim().split(/\s+/).filter(Boolean);
+  return parts.length > 1 ? parts.slice(0, -1).join(" ") : parts.join(" ");
+}
+
 export function fullName(c: { first_name: string; last_name: string }) {
   return `${c.first_name} ${c.last_name}`.trim();
 }

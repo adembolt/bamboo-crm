@@ -8,6 +8,7 @@ import { servicePopularity } from "@/lib/booking/popularity";
 import { BookingWizard } from "./booking-wizard";
 import { SalonGallery } from "./salon-gallery";
 import { FestiveBackdrop, FestiveGreeting } from "@/components/booking-festive";
+import { staffPublicName } from "@/lib/format";
 
 // Paylaşım önizlemesi (Instagram / WhatsApp / Facebook bağlantı kartı). Görsel herkese açık funnel adresinden okunur.
 const PUBLIC_BASE = "https://imac-imac.tailea0c4e.ts.net:8443";
@@ -58,7 +59,7 @@ export default async function BookingPage({ searchParams }: PageProps<"/randevu"
     })
     .sort((a, b) => a.rank - b.rank || (pop[b.id] ?? 0) - (pop[a.id] ?? 0))
     .map((s) => ({ id: s.id, category_id: s.category_id, name: s.name, campaign: s.campaign, search: s.search, body: s.body, duration_min: s.duration_min, price: s.price, price_min: s.price_min, session_count: s.session_count }));
-  const team = (staff ?? []).map((s) => ({ id: s.id, full_name: s.full_name, experience: experienceText(s.experience, lang), title: lang === "ru" && /массажист/i.test(s.title_ru) ? "Специалист по уходу за телом" : bodyCare((lang === "en" ? s.title_en : lang === "ru" ? s.title_ru : "") || s.title, lang), languages: s.languages, photo: s.photo_url ? `/api/booking/photo/${s.id}?v=${s.photo_url.match(/(\d+)\.jpg$/)?.[1] ?? "1"}` : null }));
+  const team = (staff ?? []).map((s) => ({ id: s.id, name: staffPublicName(s.full_name), experience: experienceText(s.experience, lang), title: lang === "ru" && /массажист/i.test(s.title_ru) ? "Специалист по уходу за телом" : bodyCare((lang === "en" ? s.title_en : lang === "ru" ? s.title_ru : "") || s.title, lang), languages: s.languages, photo: s.photo_url ? `/api/booking/photo/${s.id}?v=${s.photo_url.match(/(\d+)\.jpg$/)?.[1] ?? "1"}` : null }));
 
   const usedCatIds = new Set((svcs ?? []).map((s) => s.category_id));
   const categories = (cats ?? []).filter((c) => usedCatIds.has(c.id)).map((c) => ({ ...c, name_tr: bodyCare(c.name_tr, "tr"), name_en: bodyCare(c.name_en, "en"), name_ru: bodyCare(c.name_ru, "ru") }));

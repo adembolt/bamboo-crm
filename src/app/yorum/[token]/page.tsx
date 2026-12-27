@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { BambooLogo } from "@/components/logo";
 import { pickLocale } from "@/lib/messages";
 import { ReviewForm } from "./review-form";
+import { staffPublicName } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Bamboo Beauty Lifes", robots: { index: false, follow: false } };
 
@@ -33,7 +34,7 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
         <section className="panel grid gap-3">
           <h1 className="text-xl font-bold">{tx.hi.replace("{ad}", c?.first_name ?? "")} 🌿</h1>
           <p className="font-semibold">{tx.ask}</p>
-          <p className="text-sm text-muted">{date} · {[...new Set(items.map((i) => i.service_name))].slice(0, 3).join(", ")}{items[0]?.staff ? ` · ${[...new Set(items.map((i) => i.staff?.full_name.split(" ").slice(-1)[0]).filter(Boolean))].join(", ")}` : ""}</p>
+          <p className="text-sm text-muted">{date} · {[...new Set(items.map((i) => i.service_name))].slice(0, 3).join(", ")}{items[0]?.staff ? ` · ${[...new Set(items.map((i) => staffPublicName(i.staff?.full_name)).filter(Boolean))].join(", ")}` : ""}</p>
           <p className="text-xs text-muted">{tx.sub}</p>
           <ReviewForm token={token} lang={lang} initial={ex ? { rating: ex.rating, body: ex.body } : null} />
         </section>
