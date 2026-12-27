@@ -12,6 +12,7 @@ export async function saveStaff(_prev: { error: string; saved?: boolean }, formD
     title: String(formData.get("title") ?? "").trim(),
     title_en: String(formData.get("title_en") ?? "").trim(),
     title_ru: String(formData.get("title_ru") ?? "").trim(),
+    experience: String(formData.get("experience") ?? "").replace(/\s/g, ""),
     phone: String(formData.get("phone") ?? "").trim(),
     color: String(formData.get("color") ?? "#5E9E6C"),
     languages: String(formData.get("languages") ?? "tr").split(",").map((s) => s.trim()).filter(Boolean),
@@ -22,6 +23,7 @@ export async function saveStaff(_prev: { error: string; saved?: boolean }, formD
     is_active: formData.get("is_active") === "on",
   };
   if (!payload.full_name) return { error: (await getT())("Ad gerekli.") };
+  if (!/^(\d{1,2}\+?)?$/.test(payload.experience)) return { error: (await getT())("Deneyimi yalnız sayı ile yazın: 12 ya da 10+") };
   const res = id ? await supabase.from("staff").update(payload).eq("id", id) : await supabase.from("staff").insert(payload);
   if (res.error) return { error: res.error.message };
   revalidatePath("/panel/personel");

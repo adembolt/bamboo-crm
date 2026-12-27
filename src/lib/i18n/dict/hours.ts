@@ -11,6 +11,8 @@ const d: Record<string, [string, string]> = {
   "Çalışma saatleri ve izinler": ["Working hours and time off", "График работы и отсутствия"],
   "Çalışma saatleri · {name}": ["Working hours · {name}", "График работы · {name}"],
   "izin": ["off", "отсутствие"],
+  "Deneyim (yıl)": ["Experience (years)", "Опыт (лет)"],
+  "Deneyimi yalnız sayı ile yazın: 12 ya da 10+": ["Enter experience as a number: 12 or 10+", "Укажите опыт числом: 12 или 10+"],
   "Unvan (İngilizce)": ["Title (English)", "Должность (англ.)"],
   "Unvan (Rusça)": ["Title (Russian)", "Должность (рус.)"],
   "İzin eklendi": ["Time off added", "Отсутствие добавлено"],
