@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireSession } from "@/lib/auth";
-import { todayIso, addDays, fmtDate, fmtTime, money, fullName } from "@/lib/format";
+import { todayIso, addDays, fmtDate, fmtTime, money, fullName, staffPublicName } from "@/lib/format";
 import { KINDS, VARS, pickLocale, fill, waLink, fmtForLocale, type MsgKind, type MsgLocale } from "@/lib/messages";
 import { messageServiceName } from "@/lib/booking/service-name";
 import { MessageList, type MsgRow } from "./message-list";
@@ -49,7 +49,7 @@ export default async function MessagesPage({ searchParams }: PageProps<"/panel/m
         const sv = i.service as unknown as { name_en: string | null; name_ru: string | null } | null;
         return messageServiceName({ name_tr: i.service_name, name_en: sv?.name_en, name_ru: sv?.name_ru }, loc);
       }).join(", ");
-      const staffNames = [...new Set(its.map((i) => i.staff?.full_name).filter(Boolean))].join(", ");
+      const staffNames = [...new Set(its.map((i) => staffPublicName(i.staff?.full_name)).filter(Boolean))].join(", ");
       const total = its.reduce((a, i) => a + Number(i.price) - Number(i.discount), 0);
       // Teşekkür mesajında yorum linki: önce kendi puan sayfamız (4–5 yıldız Google'a yönlenir, düşük puan size kalır)
       const token = (its[0].visit as { review_token?: string } | null)?.review_token;

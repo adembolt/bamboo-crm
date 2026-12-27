@@ -4,6 +4,7 @@ import { requireManager, requireOps } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
 import { BRAND_VOICE_RULES, DEFAULT_TEMPLATES } from "@/lib/brand-voice";
 import type { MsgKind, MsgLocale } from "@/lib/messages";
+import { staffPublicName } from "@/lib/format";
 
 export async function markSent(input: { customerId: string | null; visitId: string | null; kind: string; body: string }) {
   const { supabase, user } = await requireOps();
@@ -36,7 +37,7 @@ export async function personalize(input: { customerId: string | null; kind: stri
   ]);
   if (!c) return { ok: false as const, error: t("Müşteri bulunamadı.") };
   const lang = input.locale === "ru" ? "Russian" : input.locale === "tr" ? "Turkish" : "English";
-  const hist = (visits ?? []).map((v) => `${v.visit_date} (${v.status}): ${v.items.map((i) => `${i.service_name}${i.staff?.full_name ? " / " + i.staff.full_name.split(" ")[1] : ""}`).join(", ")}`).join("\n") || "none";
+  const hist = (visits ?? []).map((v) => `${v.visit_date} (${v.status}): ${v.items.map((i) => `${i.service_name}${i.staff?.full_name ? " / " + staffPublicName(i.staff.full_name) : ""}`).join(", ")}`).join("\n") || "none";
   const pkgs = (pk ?? []).map((p) => `${p.name}: ${p.total_sessions - p.used_sessions} sessions left${p.expires_at ? `, expires ${p.expires_at}` : ""}`).join("\n") || "none";
   const system = `You rewrite a WhatsApp message for ${st?.business_name || "Bamboo Beauty Lifes"} so it feels personal to this customer. Write ONLY the message text, in ${lang}.
 ${BRAND_VOICE_RULES}

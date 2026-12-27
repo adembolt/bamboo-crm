@@ -4,7 +4,7 @@ import { DEFAULT_TEMPLATES } from "@/lib/brand-voice";
 import { fmtForLocale, fmtTime, type MsgLocale } from "@/lib/messages";
 import { buildMessage } from "@/lib/msg-lang";
 import { messageServiceName } from "@/lib/booking/service-name";
-import { normalizePhone } from "@/lib/format";
+import { normalizePhone, staffPublicName } from "@/lib/format";
 
 /** Online talep onaylanınca müşteriye gidecek onay mesajını wa_outbox kuyruğuna ekler.
     Köprü (bridge.mjs) yalnız wa_bridge.send_enabled açıkken kuyruktan alıp gönderir. */
@@ -32,7 +32,7 @@ export async function queueOnlineConfirmed(o: { requestId: string; visitId: stri
       tarih: fmtForLocale(r.starts_at, l),
       saat: fmtTime(r.starts_at),
       hizmetler: svc ? messageServiceName(svc, l) : "",
-      personel: staff?.full_name ?? "",
+      personel: staffPublicName(staff?.full_name),
       salon: st?.business_name || "Bamboo Beauty Lifes",
     }),
     r.locale,
