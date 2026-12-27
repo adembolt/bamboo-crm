@@ -81,6 +81,17 @@ export function pickName(row: { name_tr: string; name_en?: string; name_ru?: str
   return row.name_tr || row.name_en || "";
 }
 
+/** "23" → "23 yıllık deneyim", "10+" → "10+ yıllık deneyim"; boşsa hiç yazılmaz */
+export function experienceText(exp: string | null | undefined, lang: Lang): string {
+  const n = parseInt(exp ?? "", 10);
+  if (!n) return "";
+  if (lang === "tr") return `${exp} yıllık deneyim`;
+  if (lang === "en") return `${exp} ${exp === "1" ? "year" : "years"} of experience`;
+  if (exp!.endsWith("+")) return `Опыт более ${n} лет`;
+  const word = n % 10 === 1 && n % 100 !== 11 ? "год" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "года" : "лет";
+  return `Опыт ${n} ${word}`;
+}
+
 export function normalizeLang(v: string | undefined | null): Lang {
   return (LANGS as string[]).includes(v ?? "") ? (v as Lang) : "tr";
 }

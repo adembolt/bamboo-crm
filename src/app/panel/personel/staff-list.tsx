@@ -84,6 +84,7 @@ function StaffForm({ staff: s, onClose }: { staff: Staff | null; onClose: () => 
           <label className="f">{t("Unvan")}<span className="inp"><input name="title" defaultValue={s?.title} placeholder={t("Kozmetolog, Masöz…")} /></span></label>
           <label className="f">{t("Unvan (İngilizce)")}<span className="inp"><input name="title_en" defaultValue={s?.title_en} placeholder="Cosmetologist" /></span></label>
           <label className="f">{t("Unvan (Rusça)")}<span className="inp"><input name="title_ru" defaultValue={s?.title_ru} placeholder="Косметолог" /></span></label>
+          <label className="f">{t("Deneyim (yıl)")}<span className="inp"><input name="experience" defaultValue={s?.experience} placeholder="12 / 10+" maxLength={3} /></span></label>
           <PhoneInput name="phone" defaultValue={s?.phone} label={t("Telefon")} />
           <label className="f">{t("Renk")}<span className="inp"><input name="color" type="color" defaultValue={s?.color ?? "#5E9E6C"} /></span></label>
           <label className="f">{t("Diller (virgül)")}<span className="inp"><input name="languages" defaultValue={s?.languages.join(", ") ?? "tr"} /></span></label>
