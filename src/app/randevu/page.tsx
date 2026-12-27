@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     title: "Online Randevu · Bamboo Beauty Lifes",
     description: "Marmaris'te lüks güzellik ve spa · Masaj, cilt bakımı, lazer — saatinizi online seçin",
     url: `${PUBLIC_BASE}/randevu`,
-    images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: "Bamboo Beauty Lifes · Online Randevu" }],
+    images: [{ url: OG_IMAGE, width: 1080, height: 1350, alt: "Bamboo Beauty Lifes · Online Randevu" }],
   },
   twitter: { card: "summary_large_image", title: "Online Randevu · Bamboo Beauty Lifes", images: [OG_IMAGE] },
 };
