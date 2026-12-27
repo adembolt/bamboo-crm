@@ -1,5 +1,5 @@
 import type { Lang } from "@/lib/booking/i18n";
-import { bodyCare } from "@/lib/booking/body-care";
+import { bodyCare, isMassage } from "@/lib/booking/body-care";
 
 /* Online randevu sayfası için hizmet adlarını okunur yazıma çevirir ("LAZER EPİLASYON TÜM YÜZ" → "Lazer Epilasyon Tüm Yüz").
    Yalnız görünümü değiştirir: CRM'deki hizmet adı, takvim ve raporlar aynı kalır. */
@@ -95,3 +95,10 @@ export function serviceLabel(row: Names, lang: Lang): { name: string; campaign: 
 /** Tek başına alınmayan ek işlemler (söküm, krem, satış, tekrar kontrol…) listenin sonuna iner */
 const EXTRA = /ÇIKAR(MA|TMA)|ANESTEZ|SATIŞI|TRAŞ|KENDİ ÜRÜNÜ|TEKRAR DANIŞMANLIK|TEK TIRNAK|1 TIRNAK|ATEŞ NOKTASI|Вебинар/;
 export const isExtra = (row: Names) => EXTRA.test(row.name_tr);
+
+/** Müşteriye giden WhatsApp mesajındaki hizmet adı: masaj hizmetleri online sayfadaki gibi "vücut bakımı" yazılır, diğerleri CRM'deki gibi kalır (Adem, 27.12.2026) */
+export function messageServiceName(row: { name_tr: string; name_en?: string | null; name_ru?: string | null }, lang: Lang): string {
+  const n = { name_tr: row.name_tr, name_en: row.name_en ?? "", name_ru: row.name_ru ?? "" };
+  if (isMassage(`${n.name_tr} ${n.name_en} ${n.name_ru}`)) return serviceLabel(n, lang).name;
+  return (lang === "en" ? n.name_en : lang === "ru" ? n.name_ru : "") || n.name_tr;
+}

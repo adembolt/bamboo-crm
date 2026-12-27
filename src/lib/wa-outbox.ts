@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { DEFAULT_TEMPLATES } from "@/lib/brand-voice";
 import { fmtForLocale, fmtTime, type MsgLocale } from "@/lib/messages";
 import { buildMessage } from "@/lib/msg-lang";
+import { messageServiceName } from "@/lib/booking/service-name";
 import { normalizePhone } from "@/lib/format";
 
 /** Online talep onaylanınca müşteriye gidecek onay mesajını wa_outbox kuyruğuna ekler.
@@ -30,7 +31,7 @@ export async function queueOnlineConfirmed(o: { requestId: string; visitId: stri
     (l: MsgLocale) => ({
       tarih: fmtForLocale(r.starts_at, l),
       saat: fmtTime(r.starts_at),
-      hizmetler: (l === "en" ? svc?.name_en : l === "ru" ? svc?.name_ru : null) || svc?.name_tr || "",
+      hizmetler: svc ? messageServiceName(svc, l) : "",
       personel: staff?.full_name ?? "",
       salon: st?.business_name || "Bamboo Beauty Lifes",
     }),

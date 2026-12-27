@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireSession } from "@/lib/auth";
 import { todayIso, addDays, fmtDate, fmtTime, money, fullName } from "@/lib/format";
 import { KINDS, VARS, pickLocale, fill, waLink, fmtForLocale, type MsgKind, type MsgLocale } from "@/lib/messages";
+import { messageServiceName } from "@/lib/booking/service-name";
 import { MessageList, type MsgRow } from "./message-list";
 import { TemplateEditor } from "./template-editor";
 import { getT } from "@/lib/i18n/server";
@@ -34,7 +35,7 @@ export default async function MessagesPage({ searchParams }: PageProps<"/panel/m
   if (kind === "reminder" || kind === "thanks") {
     const dayStart = new Date(`${d}T00:00:00+03:00`).toISOString(), dayEnd = new Date(`${d}T23:59:59+03:00`).toISOString();
     const { data: items } = await supabase.from("visit_items")
-      .select("id, visit_id, service_name, starts_at, price, discount, status, staff:staff!visit_items_staff_id_fkey(full_name), visit:visits!inner(id, status, review_token, customer:customers(id, first_name, last_name, phone, locale, nationality, is_blocked))")
+      .select("id, visit_id, service_name, starts_at, price, discount, status, service:services(name_en, name_ru), staff:staff!visit_items_staff_id_fkey(full_name), visit:visits!inner(id, status, review_token, customer:customers(id, first_name, last_name, phone, locale, nationality, is_blocked))")
       .gte("starts_at", dayStart).lte("starts_at", dayEnd).order("starts_at");
     const wanted = kind === "reminder" ? ["pending", "confirmed"] : ["completed", "arrived"];
     const byVisit = new Map<string, NonNullable<typeof items>>();
@@ -44,7 +45,10 @@ export default async function MessagesPage({ searchParams }: PageProps<"/panel/m
     for (const [visitId, its] of byVisit) {
       const c = its[0].visit!.customer!;
       const loc = pickLocale(c);
-      const services = its.map((i) => i.service_name).join(", ");
+      const services = its.map((i) => {
+        const sv = i.service as unknown as { name_en: string | null; name_ru: string | null } | null;
+        return messageServiceName({ name_tr: i.service_name, name_en: sv?.name_en, name_ru: sv?.name_ru }, loc);
+      }).join(", ");
       const staffNames = [...new Set(its.map((i) => i.staff?.full_name).filter(Boolean))].join(", ");
       const total = its.reduce((a, i) => a + Number(i.price) - Number(i.discount), 0);
       // Teşekkür mesajında yorum linki: önce kendi puan sayfamız (4–5 yıldız Google'a yönlenir, düşük puan size kalır)
