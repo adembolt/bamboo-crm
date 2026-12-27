@@ -7,7 +7,7 @@ import { t, pickName, type Lang } from "@/lib/booking/i18n";
 import { money, todayIso, addDays } from "@/lib/format";
 
 type Cat = { id: string; name_tr: string; name_en: string; name_ru: string; sort_order: number; color: string };
-type Svc = { id: string; category_id: string | null; name: string; campaign: boolean; search: string; duration_min: number; price: number; price_min: number | null; session_count: number };
+type Svc = { id: string; category_id: string | null; name: string; campaign: boolean; search: string; body: boolean; duration_min: number; price: number; price_min: number | null; session_count: number };
 type StaffLite = { id: string; full_name: string; title: string; languages: string[]; photo: string | null };
 type Slot = { time: string; staffIds: string[] };
 
@@ -42,7 +42,7 @@ export function BookingWizard(props: { lang: Lang; categories: Cat[]; services: 
   const open = groups.find((g) => g.key === group) ?? null;
   const found = useMemo(() => {
     const words = fold(q.trim()).split(/\s+/).filter(Boolean);
-    return words.length ? services.filter((x) => { const h = fold(x.search); return words.every((w) => h.includes(w)); }) : [];
+    return words.length ? services.filter((x) => { const h = fold(x.search); return words.every((w) => h.includes(w) || (x.body && /^(masaj|massag|массаж)/.test(w))); }) : [];
   }, [services, q]);
 
   /** Adım ya da kategori değişince kartın başına dön (uzun listenin ortasında kalınmasın) */

@@ -3,6 +3,7 @@ import { PRICE_RULE_COLUMNS, type PriceRule } from "@/lib/flex-price";
 import { createAdminClient } from "@/lib/supabase/server";
 import { normalizeLang, t, LANGS } from "@/lib/booking/i18n";
 import { serviceLabel, isExtra } from "@/lib/booking/service-name";
+import { bodyCare, isMassage } from "@/lib/booking/body-care";
 import { servicePopularity } from "@/lib/booking/popularity";
 import { BookingWizard } from "./booking-wizard";
 import { FestiveBackdrop, FestiveGreeting } from "@/components/booking-festive";
@@ -13,13 +14,13 @@ const OG_IMAGE = `${PUBLIC_BASE}/icons/og-randevu.jpg`;
 export const metadata: Metadata = {
   metadataBase: new URL(PUBLIC_BASE),
   title: "Online Randevu · Bamboo Beauty Lifes",
-  description: "Marmaris'te lüks güzellik ve spa · Masaj, cilt bakımı, lazer — saatinizi online seçin",
+  description: "Marmaris'te lüks güzellik ve spa · Vücut bakımı, cilt bakımı, lazer — saatinizi online seçin",
   robots: { index: true, follow: true },
   openGraph: {
     type: "website",
     siteName: "Bamboo Beauty Lifes",
     title: "Online Randevu · Bamboo Beauty Lifes",
-    description: "Marmaris'te lüks güzellik ve spa · Masaj, cilt bakımı, lazer — saatinizi online seçin",
+    description: "Marmaris'te lüks güzellik ve spa · Vücut bakımı, cilt bakımı, lazer — saatinizi online seçin",
     url: `${PUBLIC_BASE}/randevu`,
     images: [{ url: OG_IMAGE, width: 1080, height: 1350, alt: "Bamboo Beauty Lifes · Online Randevu" }],
   },
@@ -52,14 +53,14 @@ export default async function BookingPage({ searchParams }: PageProps<"/randevu"
     .map(({ name_tr, name_en, name_ru, ...s }) => {
       const names = { name_tr, name_en, name_ru };
       const l = serviceLabel(names, lang);
-      return { ...s, name: l.name, campaign: l.campaign, search: `${l.name} ${name_tr} ${name_en} ${name_ru}`, rank: l.campaign ? 0 : isExtra(names) ? 2 : 1 };
+      return { ...s, name: l.name, campaign: l.campaign, search: `${l.name} ${bodyCare(name_tr, "tr")} ${bodyCare(name_en, "en")} ${bodyCare(name_ru, "ru")}`, body: isMassage(`${name_tr} ${name_en} ${name_ru}`), rank: l.campaign ? 0 : isExtra(names) ? 2 : 1 };
     })
     .sort((a, b) => a.rank - b.rank || (pop[b.id] ?? 0) - (pop[a.id] ?? 0))
-    .map((s) => ({ id: s.id, category_id: s.category_id, name: s.name, campaign: s.campaign, search: s.search, duration_min: s.duration_min, price: s.price, price_min: s.price_min, session_count: s.session_count }));
-  const team = (staff ?? []).map((s) => ({ id: s.id, full_name: s.full_name, title: (lang === "en" ? s.title_en : lang === "ru" ? s.title_ru : "") || s.title, languages: s.languages, photo: s.photo_url ? `/api/booking/photo/${s.id}?v=${s.photo_url.match(/(\d+)\.jpg$/)?.[1] ?? "1"}` : null }));
+    .map((s) => ({ id: s.id, category_id: s.category_id, name: s.name, campaign: s.campaign, search: s.search, body: s.body, duration_min: s.duration_min, price: s.price, price_min: s.price_min, session_count: s.session_count }));
+  const team = (staff ?? []).map((s) => ({ id: s.id, full_name: s.full_name, title: lang === "ru" && /массажист/i.test(s.title_ru) ? "Специалист по уходу за телом" : bodyCare((lang === "en" ? s.title_en : lang === "ru" ? s.title_ru : "") || s.title, lang), languages: s.languages, photo: s.photo_url ? `/api/booking/photo/${s.id}?v=${s.photo_url.match(/(\d+)\.jpg$/)?.[1] ?? "1"}` : null }));
 
   const usedCatIds = new Set((svcs ?? []).map((s) => s.category_id));
-  const categories = (cats ?? []).filter((c) => usedCatIds.has(c.id));
+  const categories = (cats ?? []).filter((c) => usedCatIds.has(c.id)).map((c) => ({ ...c, name_tr: bodyCare(c.name_tr, "tr"), name_en: bodyCare(c.name_en, "en"), name_ru: bodyCare(c.name_ru, "ru") }));
   const wa = settings?.whatsapp_number?.replace(/\D/g, "") ?? "";
 
   return (
@@ -85,8 +86,8 @@ export default async function BookingPage({ searchParams }: PageProps<"/randevu"
           <section className="grid gap-2" aria-label="Kampanyalar">
             {(deals ?? []).map((x) => (
               <div key={x.id} className="rounded-2xl border border-gold bg-gold-soft px-4 py-3 grid gap-0.5">
-                <b>✨ {x.title}</b>
-                {x.description && <span className="text-sm">{x.description}</span>}
+                <b>✨ {bodyCare(x.title, "tr")}</b>
+                {x.description && <span className="text-sm">{bodyCare(x.description, "tr")}</span>}
                 <span className="text-sm font-semibold">
                   {x.discount_percent ? `%${Number(x.discount_percent)} ` : ""}
                   {x.price ? <>{x.old_price ? <s className="text-muted mr-1">{Number(x.old_price).toLocaleString("tr-TR")} ₺</s> : null}{Number(x.price).toLocaleString("tr-TR")} ₺</> : null}
