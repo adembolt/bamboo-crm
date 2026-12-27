@@ -200,17 +200,25 @@ main.rv-page { position: relative; z-index: 1; }
   color-scheme: light;
 }
 .rv-page h1, .rv-page h2, .rv-page h3 { font-family: "Playfair Rv", "Figtree", serif; font-weight: 600; letter-spacing: 0; }
-.rv-hero { position: relative; display: flex; align-items: flex-end; min-height: 250px; border-radius: 22px; overflow: hidden; color: #fff; box-shadow: var(--shadow);
-  background: linear-gradient(0deg, rgba(24,20,8,.88) 0%, rgba(24,20,8,.5) 38%, rgba(24,20,8,0) 66%), url(/icons/rv/hero.webp) 100% 0 / cover no-repeat #4a3a1a; }
+.rv-hero { position: relative; display: flex; align-items: flex-end; min-height: 300px; border-radius: 22px; overflow: hidden; color: #fff; box-shadow: var(--shadow); background: #4a3a1a; }
+.rv-slides, .rv-slides::after, .rv-slides img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rv-slides { touch-action: pan-y; user-select: none; }
+.rv-slides img { object-fit: cover; opacity: 0; transition: opacity .9s ease; }
+.rv-slides img.on { opacity: 1; }
+.rv-slides::after { content: ""; background: linear-gradient(0deg, rgba(24,20,8,.88) 0%, rgba(24,20,8,.55) 26%, rgba(24,20,8,0) 56%); }
+.rv-ctl { position: absolute; right: 12px; bottom: 12px; z-index: 1; display: flex; border-radius: 999px; background: rgba(24,20,8,.72); }
+.rv-ctl button { width: 36px; height: 36px; display: grid; place-items: center; font-size: 20px; line-height: 1; color: #fff; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .rv-slides img { transition: none; } }
 /* Hizmet seçildikten sonra kapak küçülür, seçim ekranda kalır */
-.rv-page:has(.rv-card:not([data-step="0"])) .rv-hero { min-height: 104px; background-position: 0 0, 100% 88%; }
+.rv-page:has(.rv-card:not([data-step="0"])) .rv-hero { min-height: 104px; }
+.rv-page:has(.rv-card:not([data-step="0"])) .rv-ctl { display: none; }
 .rv-page:has(.rv-card:not([data-step="0"])) .rv-hero p { display: none; }
 .rv-page:has(.rv-card:not([data-step="0"])) .rv-hero-text h1 { font-size: 24px; }
-.rv-hero-text { padding: 20px 22px; display: grid; gap: 3px; }
+.rv-hero-text { position: relative; pointer-events: none; padding: 20px 22px; display: grid; gap: 3px; }
 .rv-hero-text h1 { font-size: 32px; line-height: 1.1; }
 .rv-hero-text p { font-size: 15px; }
 .rv-hero-text span { font-size: 13px; color: #f0dcab; }
-.rv-lang { position: absolute; top: 12px; right: 12px; display: flex; padding: 3px; border-radius: 999px; background: rgba(24,20,8,.72); }
+.rv-lang { position: absolute; z-index: 1; top: 12px; right: 12px; display: flex; padding: 3px; border-radius: 999px; background: rgba(24,20,8,.72); }
 .rv-lang a { min-width: 34px; padding: 9px 6px; border-radius: 999px; text-align: center; text-transform: uppercase; font-size: 12px; font-weight: 700; line-height: 1; color: #fff; }
 .rv-lang a[aria-current] { background: #fffdf9; color: #22301f; }
 .rv-card { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 18px; box-shadow: var(--shadow); scroll-margin-top: 14px; }
@@ -222,7 +230,7 @@ main.rv-page { position: relative; z-index: 1; }
 .rv-cat { position: relative; aspect-ratio: 1; border-radius: 18px; overflow: hidden; text-align: left; background: #4a3a1a center / cover no-repeat; color: #fff; cursor: pointer; }
 .rv-cat::before { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(24,20,8,.86) 0%, rgba(24,20,8,.45) 38%, rgba(24,20,8,0) 68%); }
 .rv-cat b { position: absolute; left: 14px; right: 12px; bottom: 12px; font: 600 18px/1.18 "Playfair Rv", "Figtree", serif; overflow-wrap: break-word; }
-@media (min-width: 640px) { .rv-cats { grid-template-columns: repeat(3, minmax(0, 1fr)); } .rv-cats > :last-child:nth-child(odd) { grid-column: auto; aspect-ratio: 1; } .rv-hero { min-height: 330px; } .rv-hero-text h1 { font-size: 42px; } .rv-card { padding: 24px; } }
+@media (min-width: 640px) { .rv-cats { grid-template-columns: repeat(3, minmax(0, 1fr)); } .rv-cats > :last-child:nth-child(odd) { grid-column: auto; aspect-ratio: 1; } .rv-hero { min-height: 420px; } .rv-hero-text h1 { font-size: 42px; } .rv-card { padding: 24px; } }
 .rv-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .rv-chip { padding: 9px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: 13.5px; font-weight: 600; text-align: left; cursor: pointer; }
 .rv-chip[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }

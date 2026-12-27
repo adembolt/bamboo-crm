@@ -6,6 +6,7 @@ import { serviceLabel, isExtra } from "@/lib/booking/service-name";
 import { bodyCare, isMassage } from "@/lib/booking/body-care";
 import { servicePopularity } from "@/lib/booking/popularity";
 import { BookingWizard } from "./booking-wizard";
+import { SalonGallery } from "./salon-gallery";
 import { FestiveBackdrop, FestiveGreeting } from "@/components/booking-festive";
 
 // Paylaşım önizlemesi (Instagram / WhatsApp / Facebook bağlantı kartı). Görsel herkese açık funnel adresinden okunur.
@@ -68,6 +69,7 @@ export default async function BookingPage({ searchParams }: PageProps<"/randevu"
       <FestiveBackdrop />
       <div className="max-w-2xl mx-auto grid gap-5">
         <header className="rv-hero">
+          <SalonGallery lang={lang} />
           <nav className="rv-lang" aria-label="Language">
             {LANGS.map((l) => (
               <a key={l} href={`/randevu?lang=${l}`} aria-current={l === lang ? "page" : undefined}>{l}</a>
