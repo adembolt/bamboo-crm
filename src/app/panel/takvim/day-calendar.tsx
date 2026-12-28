@@ -437,6 +437,8 @@ export function DayCalendar(props: {
               className={`relative border-l border-line ${drag?.active && drag.mode === "move" && drag.curStaff === col.staffId && drag.curDate === col.date ? "bg-green-soft/40" : ""}`}
               style={{ height: totalMin * ppm, backgroundImage: isMobile ? `repeating-linear-gradient(to bottom, transparent 0, transparent ${30 * ppm - 1}px, color-mix(in srgb, var(--line) 55%, transparent) ${30 * ppm - 1}px, color-mix(in srgb, var(--line) 55%, transparent) ${30 * ppm}px), repeating-linear-gradient(to bottom, transparent 0, transparent ${60 * ppm - 1}px, var(--line) ${60 * ppm - 1}px, var(--line) ${60 * ppm}px)` : `repeating-linear-gradient(to bottom, transparent 0, transparent ${30 * ppm - 1}px, color-mix(in srgb, var(--line) 60%, transparent) ${30 * ppm - 1}px, color-mix(in srgb, var(--line) 60%, transparent) ${30 * ppm}px), repeating-linear-gradient(to bottom, transparent 0, transparent ${60 * ppm - 1}px, var(--line) ${60 * ppm - 1}px, var(--line) ${60 * ppm}px)` }}
               onClick={(e) => {
+                // sürükle-bırak bittiğinde tarayıcı sütuna da "tıklama" gönderir; yeni randevu penceresi açılmasın
+                if (suppressClick.current || dragRef.current) return;
                 if ((e.target as HTMLElement).closest("[data-item]")) return;
                 const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
                 onSlotClick(col, openMin + (e.clientY - rect.top) / ppm);
