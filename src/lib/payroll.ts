@@ -15,7 +15,7 @@ export type PayLine = {
   /** kendi getirdiği müşteriden ek prim */ clientBonus: number;
   /** kiracı: kendi müşterilerinden aldığı hizmet cirosu (tamamı kendisinin; salon gelirine girmez, "Ödenecek"e dahil değil) */ tenantRevenue: number;
   /** kiracı: bu cironun salonun POS'una kartla gelen kısmı (salon kiracıya borçlu) */ tenantCard: number;
-  /** kiracı: kart kesintisinin (POS + KDV) kiracıya düşen payı */ tenantCardCost: number;
+  /** kiracı: kartla gelen tutardan kiracıya düşen kesinti (ör. %20) */ tenantCardCost: number;
   total: number; serviceSales: number; productSales: number; days: number; scheme: StaffPayScheme | null;
   /** dönemde yapılan paket seansı sayısı */ packageSessions: number };
 
@@ -129,13 +129,14 @@ export async function computePayroll(supabase: SupabaseClient<Database>, from: s
             line.tenantCardCost += card * (Number(sc.card_fee_percent) + Number(sc.card_vat_percent)) / 100 * Number(sc.card_cost_share) / 100;
             continue;
           }
-          // ürün: kâr payı modelinde satış (indirim düşülmüş) − alış maliyeti üzerinden
-          const base = isProd
-            ? (sc.product_profit_share ? Math.max(0, net - i.unit_cost * i.qty) : (sc.product_deduct_discount ? net : gross))
-            : Math.max(0, (sc.service_deduct_discount ? net : gross) - (sc.service_deduct_materials ? i.material_cost : 0));
           // kartla ödenen kısımdan önce kesinti (ör. %20) düşülür, yüzde kalan üzerinden
           const cardCut = 1 - i.cardRatio * Number(sc.card_deduct_percent ?? 0) / 100;
-          dayOwn += base * cardCut * Number(isProd ? sc.product_percent : sc.service_percent) / 100;
+          // ürün: kâr payı modelinde önce kart kesintisi satıştan düşülür, sonra alış maliyeti; kalan kâr bölünür
+          const profitShare = isProd && sc.product_profit_share;
+          const base = isProd
+            ? (profitShare ? Math.max(0, net * cardCut - i.unit_cost * i.qty) : (sc.product_deduct_discount ? net : gross))
+            : Math.max(0, (sc.service_deduct_discount ? net : gross) - (sc.service_deduct_materials ? i.material_cost : 0));
+          dayOwn += base * (profitShare ? 1 : cardCut) * Number(isProd ? sc.product_percent : sc.service_percent) / 100;
           if (!isProd && Number(sc.own_client_bonus) && i.owner === s.id) dayBonus += net * cardCut * Number(sc.own_client_bonus) / 100;
         }
         if (itemTenant) continue;
