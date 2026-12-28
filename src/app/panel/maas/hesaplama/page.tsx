@@ -56,7 +56,7 @@ export default async function PayrollCalcPage({ searchParams }: { searchParams: 
             <tr className="bg-sunk font-bold"><td className="p-2">{t("Toplam")}</td>{cols.map(([l, f]) => <td key={l} className="p-2 text-right num">{money(sum(f))}</td>)}<td className="p-2 text-right num">{money(sum((r) => r.total))}</td></tr>
             {rows.map((r) => (
               <tr key={r.s.id} className="border-t border-line">
-                <td className="p-2"><b>{r.s.full_name}</b><div className="text-[11px] text-muted">{r.s.title}{r.p?.days ? ` · ${t("{n} gün", { n: r.p.days })}` : ""}{!r.p?.scheme ? ` · ${t("şema yok")}` : ""}</div></td>
+                <td className="p-2"><b>{r.s.full_name}</b><div className="text-[11px] text-muted">{r.s.title}{r.p?.days ? ` · ${t("{n} gün", { n: r.p.days })}` : ""}{r.p?.packageSessions ? ` · ${t("{n} paket işlemi", { n: r.p.packageSessions })}` : ""}{!r.p?.scheme ? ` · ${t("şema yok")}` : ""}</div></td>
                 {cols.map(([l, f]) => <td key={l} className="p-2 text-right num">{f(r) ? money(f(r)) : "—"}</td>)}
                 <td className="p-2 text-right num font-bold">{money(r.total)}</td>
               </tr>
@@ -76,7 +76,7 @@ export default async function PayrollCalcPage({ searchParams }: { searchParams: 
           </div>
         ))}
       </section>}
-      <p className="text-xs text-muted">{t("Hak ediş, her personelin o günde geçerli maaş şemasına göre hesaplanır. Bugünden sonraki günler hesaba katılmaz.")}</p>
+      <p className="text-xs text-muted">{t("Hak ediş, her personelin o günde geçerli maaş şemasına göre hesaplanır. Bugünden sonraki günler hesaba katılmaz.")} {t("Paket seanslarında (paket satışında prim yazılmadıysa) seans değeri = paket fiyatı ÷ seans sayısı; personel kendi hizmet yüzdesini bu değer üzerinden alır.")}</p>
     </div>
   );
 }
