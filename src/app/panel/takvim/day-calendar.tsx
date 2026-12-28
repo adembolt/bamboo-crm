@@ -223,9 +223,18 @@ export function DayCalendar(props: {
   const [moveErr, setMoveErr] = useState("");
   const [moving, startMove] = useTransition();
   const snap = (m: number) => Math.round(m / GRID_MIN) * GRID_MIN;
+  // Dokunmatik (iPhone/iPad): basılı tut (~0,4 sn) → sürükle; kısa dokunuş randevuyu açar, normal kaydırma bozulmaz.
+  const touchArmed = useRef(false);
+  useEffect(() => {
+    // sürükleme sırasında sayfanın kaymasını engelle (iOS Safari yalnız pasif olmayan touchmove ile durur)
+    const block = (ev: TouchEvent) => { if (dragRef.current?.active || touchArmed.current) ev.preventDefault(); };
+    window.addEventListener("touchmove", block, { passive: false });
+    return () => window.removeEventListener("touchmove", block);
+  }, []);
   function beginDrag(e: React.PointerEvent, it: DayItem, mode: "move" | "resize") {
-    if (!canWrite || e.pointerType === "touch" || e.button !== 0) return;
+    if (!canWrite || (e.pointerType !== "touch" && e.button !== 0)) return;
     if (it.status === "completed") return; // ödemesi alınmış
+    const isTouch = e.pointerType === "touch";
     const a = minutesOfDay(it.starts_at), b = minutesOfDay(it.ends_at);
     const col = (e.currentTarget as HTMLElement).closest("[data-col]") as HTMLElement | null;
     const rect = col?.getBoundingClientRect();
@@ -233,34 +242,76 @@ export function DayCalendar(props: {
     const d0 = dayOf(it.starts_at);
     dragRef.current = { mode, it, x0: e.clientX, y0: e.clientY, grab, a, dur: b - a, staffId: it.staff_id, date: d0, curMin: a, curStaff: it.staff_id, curDate: d0, curDur: b - a, active: false };
     if (mode === "resize") e.stopPropagation();
-    const move = (ev: PointerEvent) => {
+    let pressTimer: ReturnType<typeof setTimeout> | null = null;
+    let last = { x: e.clientX, y: e.clientY };
+    if (isTouch) {
+      pressTimer = setTimeout(() => {
+        pressTimer = null;
+        if (!dragRef.current) return;
+        touchArmed.current = true;
+        dragRef.current.active = true; // kart "kalkar": hedef saat önizlemesi hemen görünür
+        try { navigator.vibrate?.(25); } catch { /* yok */ }
+        setDrag({ ...dragRef.current });
+      }, 400);
+    }
+    const place = (x: number, y: number) => {
       const d = dragRef.current; if (!d) return;
-      if (!d.active && Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0) < 5) return;
-      d.active = true;
       if (d.mode === "move") {
-        const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest("[data-col]") as HTMLElement | null;
+        const el = document.elementFromPoint(x, y)?.closest("[data-col]") as HTMLElement | null;
         if (el) {
           const r = el.getBoundingClientRect();
-          const m = snap(openMin + (ev.clientY - r.top) / ppm - d.grab);
+          const m = snap(openMin + (y - r.top) / ppm - d.grab);
           d.curMin = Math.max(openMin, Math.min(m, closeMin - d.dur));
           d.curStaff = el.dataset.staff || null;
           d.curDate = el.dataset.date || d.date;
         }
       } else {
-        const dy = (ev.clientY - d.y0) / ppm;
+        const dy = (y - d.y0) / ppm;
         d.curDur = Math.max(GRID_MIN, Math.min(snap(d.dur + dy), closeMin - d.a));
       }
       setDrag({ ...d });
     };
-    const up = () => {
-      window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
+    // kenara yaklaşınca takvimi kendiliğinden kaydır (görünmeyen saate taşıyabilmek için)
+    const edge = setInterval(() => {
+      const d = dragRef.current, sc = scrollRef.current; if (!d?.active || !sc) return;
+      const r = sc.getBoundingClientRect(), zone = 48;
+      let dy = 0, dx = 0;
+      if (last.y < r.top + zone) dy = -12; else if (last.y > r.bottom - zone) dy = 12;
+      if (last.x < r.left + zone + 40) dx = -12; else if (last.x > r.right - zone) dx = 12;
+      if (dy || dx) { sc.scrollTop += dy; sc.scrollLeft += dx; place(last.x, last.y); }
+    }, 30);
+    const move = (ev: PointerEvent) => {
+      const d = dragRef.current; if (!d) return;
+      last = { x: ev.clientX, y: ev.clientY };
+      if (!d.active) {
+        if (isTouch && !touchArmed.current) {
+          // basılı tutmadan kaydırıyorsa sürükleme değil, normal kaydırma
+          if (Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0) > 8) cleanup();
+          return;
+        }
+        if (!isTouch && Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0) < 5) return;
+      }
+      d.active = true;
+      place(ev.clientX, ev.clientY);
+    };
+    const cleanup = () => {
+      if (pressTimer) clearTimeout(pressTimer);
+      clearInterval(edge);
+      window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", cancel);
+      const armed = touchArmed.current; touchArmed.current = false;
       const d = dragRef.current; dragRef.current = null; setDrag(null);
+      return { d, armed };
+    };
+    const cancel = () => { cleanup(); };
+    const up = () => {
+      const { d, armed } = cleanup();
+      if (armed) { suppressClick.current = true; setTimeout(() => { suppressClick.current = false; }, 400); }
       if (!d?.active) return;
-      suppressClick.current = true; setTimeout(() => { suppressClick.current = false; }, 50);
+      suppressClick.current = true; setTimeout(() => { suppressClick.current = false; }, isTouch ? 400 : 50);
       const changed = d.mode === "move" ? d.curMin !== d.a || d.curStaff !== d.staffId || d.curDate !== d.date : d.curDur !== d.dur;
       if (changed) { setMoveErr(""); setConfirmMove(d); }
     };
-    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", cancel);
   }
   function doMove() {
     const d = confirmMove; if (!d) return;
@@ -433,10 +484,11 @@ export function DayCalendar(props: {
                     data-item
                     onClick={() => { if (suppressClick.current) return; setSelectedVisit(it.visit_id); }}
                     onPointerDown={(e) => beginDrag(e, it, "move")}
-                    onContextMenu={(e) => { e.preventDefault(); setMenuErr(""); setMenu({ x: Math.min(e.clientX, window.innerWidth - 230), y: Math.min(e.clientY, window.innerHeight - 330), it }); }}
+                    onDragStart={(e) => e.preventDefault()}
+                    onContextMenu={(e) => { e.preventDefault(); if (touchArmed.current || dragRef.current) return; setMenuErr(""); setMenu({ x: Math.min(e.clientX, window.innerWidth - 230), y: Math.min(e.clientY, window.innerHeight - 330), it }); }}
                     className={`absolute left-[3px] right-[3px] rounded-[4px] max-md:left-1 max-md:right-1 max-md:rounded-xl text-left px-2 py-1 max-md:px-2.5 max-md:py-1.5 overflow-hidden border select-none flex flex-col justify-start items-stretch gap-px ${canDrag ? "cursor-grab active:cursor-grabbing" : ""} ${isDragged && drag.mode === "move" ? "opacity-40" : ""}`}
                     style={{
-                      top, height: hh, zIndex: isDragged ? 15 : undefined,
+                      top, height: hh, zIndex: isDragged ? 15 : undefined, WebkitTouchCallout: "none",
                       background: it.status === "no_show" ? "var(--bad-bg)" : it.visit.color ? `color-mix(in srgb, ${it.visit.color} 45%, var(--surface))` : it.status === "completed" || it.status === "arrived" ? "var(--sage-deep)" : "var(--sage)",
                       backgroundImage: it.break_min > 0 ? `repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--muted) 25%, transparent) 5px 7px)` : undefined,
                       backgroundSize: it.break_min > 0 ? `100% ${it.break_min * ppm}px` : undefined,
