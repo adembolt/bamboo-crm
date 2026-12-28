@@ -45,7 +45,7 @@ export default async function MyEarningsPage({ searchParams }: { searchParams: P
         {tenant ? <>
           {line(t("Hizmet cirom"), p.tenantRevenue)}
           {line(t("Bunun kartla salonun POS'una gelen kısmı"), p.tenantCard)}
-          {line(t("Kart kesintisi payım (POS + KDV)"), p.tenantCardCost, false, "−")}
+          {line(t("Kart kesintisi (salonun payı)"), p.tenantCardCost, false, "−")}
           {line(t("Salonun bana ödeyeceği kart tutarı"), p.tenantCard - p.tenantCardCost, true)}
           {line(t("Ürün satışım"), p.productSales)}
           {line(t("Ürün kârından payım"), p.own)}

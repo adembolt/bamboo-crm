@@ -71,7 +71,7 @@ export default async function PayrollCalcPage({ searchParams }: { searchParams: 
           <div key={r.s.id} className="grid gap-0.5 text-sm border-t border-dashed border-line pt-1">
             <div className="flex justify-between"><b>{r.s.full_name}</b><b className="num">{money(r.p!.tenantRevenue)}</b></div>
             <div className="flex justify-between text-muted"><span>{t("Kartla salonun POS'una gelen")}</span><span className="num">{money(r.p!.tenantCard)}</span></div>
-            <div className="flex justify-between text-muted"><span>{t("Kart kesintisi payı (POS + KDV)")}</span><span className="num">−{money(r.p!.tenantCardCost)}</span></div>
+            <div className="flex justify-between text-muted"><span>{t("Kart kesintisi (salonun payı)")}</span><span className="num">−{money(r.p!.tenantCardCost)}</span></div>
             <div className="flex justify-between"><span>{t("Salonun kiracıya ödeyeceği kart tutarı")}</span><b className="num">{money(r.p!.tenantCard - r.p!.tenantCardCost)}</b></div>
           </div>
         ))}

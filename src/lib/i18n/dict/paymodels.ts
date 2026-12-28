@@ -30,6 +30,7 @@ const d: Record<string, [string, string]> = {
   "Kiracının payı": ["Tenant's share", "Доля арендатора"],
   "Kartla salonun POS'una gelen": ["Paid by card on salon POS", "Оплачено картой через POS салона"],
   "Kart kesintisi payı (POS + KDV)": ["Card deduction share (POS + VAT)", "Доля удержания (POS + НДС)"],
+  "Kart kesintisi (salonun payı)": ["Card deduction (salon's share)", "Удержание с карты (доля салона)"],
   "Salonun kiracıya ödeyeceği kart tutarı": ["Card amount salon owes tenant", "Сумма по картам к выплате арендатору"],
   "Kartla ödemede önce düşülecek kesinti": ["Deduction on card payments before %", "Удержание с оплаты картой до %"],
   "kartta önce %{n} kesinti": ["card: {n}% deducted first", "карта: сначала −{n}%"],
