@@ -75,8 +75,7 @@ export async function computePayroll(supabase: SupabaseClient<Database>, from: s
   for (const i of items) byDay.set(i.sale_date, [...(byDay.get(i.sale_date) ?? []), i]);
 
   /* Paket seansları: paket satışında kimseye prim yazılmadıysa (satış kalemlerinde personel yok), personel primini
-     her yapılan seanstan alır. Seans değeri = paketin ödenen fiyatı ÷ seans sayısı; o ziyaretteki paket
-     işlemlerine eşit bölünür. Paket satışında personele prim yazıldıysa seanslardan ayrıca prim çıkmaz (çift ödeme olmasın). */
+     her yapılan seanstan alır. Pakete bağlı her işlem bir seanstır; seans değeri = paketin ödenen fiyatı ÷ seans sayısı. Paket satışında personele prim yazıldıysa seanslardan ayrıca prim çıkmaz (çift ödeme olmasın). */
   const { data: sessRows } = await supabase.from("visit_items")
     .select("staff_id, visit_id, status, package:customer_packages!inner(id, price_paid, total_sessions, sale_id), visit:visits!inner(visit_date, status)")
     .not("package_id", "is", null).gte("visit.visit_date", from).lte("visit.visit_date", to).limit(5000);
@@ -91,14 +90,12 @@ export async function computePayroll(supabase: SupabaseClient<Database>, from: s
       pkgSale.set(x.id, { staffed: x.items.some((i) => i.staff_id && i.kind !== "balance"), cardRatio: all > 0 ? Math.min(1, card / all) : 0 });
     }
   }
-  const perVisitPkg = new Map<string, number>();
-  for (const r of sess) perVisitPkg.set(`${r.visit_id}|${r.package.id}`, (perVisitPkg.get(`${r.visit_id}|${r.package.id}`) ?? 0) + 1);
   const sessByDay = new Map<string, { staff_id: string; value: number; cardRatio: number }[]>();
   for (const r of sess) {
     if (!r.staff_id) continue;
     const info = r.package.sale_id ? pkgSale.get(r.package.sale_id) : undefined;
     if (info?.staffed) continue;
-    const value = Number(r.package.price_paid) / Number(r.package.total_sessions) / (perVisitPkg.get(`${r.visit_id}|${r.package.id}`) ?? 1);
+    const value = Number(r.package.price_paid) / Number(r.package.total_sessions);
     const d = r.visit.visit_date;
     sessByDay.set(d, [...(sessByDay.get(d) ?? []), { staff_id: r.staff_id, value, cardRatio: info?.cardRatio ?? 0 }]);
   }
