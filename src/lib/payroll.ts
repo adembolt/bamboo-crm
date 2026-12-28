@@ -16,7 +16,8 @@ export type PayLine = {
   /** kiracı: kendi müşterilerinden aldığı hizmet cirosu (tamamı kendisinin; salon gelirine girmez, "Ödenecek"e dahil değil) */ tenantRevenue: number;
   /** kiracı: bu cironun salonun POS'una kartla gelen kısmı (salon kiracıya borçlu) */ tenantCard: number;
   /** kiracı: kart kesintisinin (POS + KDV) kiracıya düşen payı */ tenantCardCost: number;
-  total: number; serviceSales: number; productSales: number; days: number; scheme: StaffPayScheme | null };
+  total: number; serviceSales: number; productSales: number; days: number; scheme: StaffPayScheme | null;
+  /** dönemde yapılan paket seansı sayısı */ packageSessions: number };
 
 type Item = { staff_id: string | null; kind: string; qty: number; unit_price: number; total: number; material_cost: number; unit_cost: number; sale_date: string; author: string | null; owner: string | null; cardRatio: number };
 
@@ -73,9 +74,35 @@ export async function computePayroll(supabase: SupabaseClient<Database>, from: s
   const byDay = new Map<string, Item[]>();
   for (const i of items) byDay.set(i.sale_date, [...(byDay.get(i.sale_date) ?? []), i]);
 
+  /* Paket seansları: paket satışında kimseye prim yazılmadıysa (satış kalemlerinde personel yok), personel primini
+     her yapılan seanstan alır. Pakete bağlı her işlem bir seanstır; seans değeri = paketin ödenen fiyatı ÷ seans sayısı. Paket satışında personele prim yazıldıysa seanslardan ayrıca prim çıkmaz (çift ödeme olmasın). */
+  const { data: sessRows } = await supabase.from("visit_items")
+    .select("staff_id, visit_id, status, package:customer_packages!inner(id, price_paid, total_sessions, sale_id), visit:visits!inner(visit_date, status)")
+    .not("package_id", "is", null).gte("visit.visit_date", from).lte("visit.visit_date", to).limit(5000);
+  type Sess = { staff_id: string | null; visit_id: string; status: string; package: { id: string; price_paid: number; total_sessions: number; sale_id: string | null }; visit: { visit_date: string; status: string } };
+  const sess = ((sessRows ?? []) as unknown as Sess[]).filter((r) => r.status !== "cancelled" && r.status !== "no_show" && ["arrived", "completed"].includes(r.visit.status) && Number(r.package.total_sessions) > 0);
+  const pkgSaleIds = [...new Set(sess.map((r) => r.package.sale_id).filter(Boolean) as string[])];
+  const pkgSale = new Map<string, { staffed: boolean; cardRatio: number }>();
+  if (pkgSaleIds.length) {
+    const { data: ps } = await supabase.from("sales").select("id, items:sale_items(staff_id, kind), payments:sale_payments(method, amount)").in("id", pkgSaleIds);
+    for (const x of (ps ?? []) as unknown as { id: string; items: { staff_id: string | null; kind: string }[]; payments: { method: string; amount: number }[] }[]) {
+      const all = x.payments.reduce((a, p) => a + Number(p.amount), 0), card = x.payments.filter((p) => p.method === "card").reduce((a, p) => a + Number(p.amount), 0);
+      pkgSale.set(x.id, { staffed: x.items.some((i) => i.staff_id && i.kind !== "balance"), cardRatio: all > 0 ? Math.min(1, card / all) : 0 });
+    }
+  }
+  const sessByDay = new Map<string, { staff_id: string; value: number; cardRatio: number }[]>();
+  for (const r of sess) {
+    if (!r.staff_id) continue;
+    const info = r.package.sale_id ? pkgSale.get(r.package.sale_id) : undefined;
+    if (info?.staffed) continue;
+    const value = Number(r.package.price_paid) / Number(r.package.total_sessions);
+    const d = r.visit.visit_date;
+    sessByDay.set(d, [...(sessByDay.get(d) ?? []), { staff_id: r.staff_id, value, cardRatio: info?.cardRatio ?? 0 }]);
+  }
+
   const out = new Map<string, PayLine>();
   for (const s of staff ?? []) {
-    const line: PayLine = { byDay: [], own: 0, company: 0, booking: 0, fixed: 0, guarantee: 0, salary: 0, clientBonus: 0, tenantRevenue: 0, tenantCard: 0, tenantCardCost: 0, total: 0, serviceSales: 0, productSales: 0, days: 0, scheme: null };
+    const line: PayLine = { byDay: [], own: 0, company: 0, booking: 0, fixed: 0, guarantee: 0, salary: 0, clientBonus: 0, tenantRevenue: 0, tenantCard: 0, tenantCardCost: 0, total: 0, serviceSales: 0, productSales: 0, days: 0, scheme: null, packageSessions: 0 };
     for (const day of days) {
       if (s.left_at && day > s.left_at) continue; // işten ayrıldıktan sonra hak ediş yok
       const its = byDay.get(day) ?? [];
@@ -116,6 +143,15 @@ export async function computePayroll(supabase: SupabaseClient<Database>, from: s
         if (cp && !(sc.company_exclude_own && i.staff_id === s.id) && (!sc.company_only_on_shift || isWorked)) dayComp += (sc.company_deduct_discount ? net : gross) * cp / 100;
         const bp = Number(isProd ? sc.booking_product_percent : sc.booking_service_percent);
         if (bp && i.author === s.id && !(sc.booking_exclude_own && i.staff_id === s.id)) dayBook += net * bp / 100;
+      }
+      // paket seansları (seans değeri üzerinden kendi hizmet %'si)
+      for (const ps of sessByDay.get(day) ?? []) {
+        if (ps.staff_id !== s.id) continue;
+        line.serviceSales += ps.value; line.packageSessions += 1;
+        if (!sc) { dayOwn += ps.value * Number(s.pay_percent) / 100; continue; }
+        if (tenant) { line.tenantRevenue += ps.value; continue; }
+        const cut = 1 - ps.cardRatio * Number(sc.card_deduct_percent ?? 0) / 100;
+        dayOwn += ps.value * cut * Number(sc.service_percent) / 100;
       }
       if (sc && isWorked) dayFixed = Number(sc.daily_wage);
       if (sc && Number(sc.monthly_salary) && day <= today) daySalary = Number(sc.monthly_salary) / daysInMonth(day);

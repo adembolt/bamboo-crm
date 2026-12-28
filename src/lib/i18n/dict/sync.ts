@@ -83,6 +83,8 @@ const d: Record<string, [string, string]> = {
   "Sistemdeki bakiye {b}; fark {d} olarak kaydedilecek.": ["System balance is {b}; the difference {d} will be recorded.", "Баланс в системе {b}; разница {d} будет записана."],
   "Açılış tarihinden önceki hareketler bu hesabın bakiyesine katılmaz.": ["Movements before the opening date are not included in this account's balance.", "Операции до начальной даты не учитываются в балансе счёта."],
   "{n} gün": ["{n} days", "{n} дн."],
+  "{n} paket işlemi": ["{n} package services", "{n} услуг по пакету"],
+  "Paket seanslarında (paket satışında prim yazılmadıysa) seans değeri = paket fiyatı ÷ seans sayısı; personel kendi hizmet yüzdesini bu değer üzerinden alır.": ["For package sessions (when no commission was booked on the package sale) the session value is package price ÷ number of sessions; staff earn their own service % on that value.", "Для сеансов пакета (если при продаже пакета премия не начислялась) стоимость сеанса = цена пакета ÷ число сеансов; сотрудник получает свой % за услугу от этой суммы."],
   "Bu şablonda tutar en az {n}.": ["This template requires at least {n}.", "Для этого шаблона сумма не меньше {n}."],
   "Depolar": ["Warehouses", "Склады"],
   "Henüz yorum yok.": ["No reviews yet.", "Отзывов пока нет."],
