@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import type { WaBridge, WaState } from "@/lib/database.types";
 import { runScheduler } from "@/lib/wa-scheduler";
 import { SALON_LOCATION } from "@/lib/salon-location";
+import { applyTimeGreeting } from "@/lib/messages";
 
 /* Salondaki Mac'te çalışan WhatsApp köprüsünün (public/wa/bridge.mjs) tek uç noktası.
    Kimlik: "Authorization: Bearer <kurulum kodu>" → sha256(kod) == wa_bridge.token_hash.
@@ -46,7 +47,7 @@ async function claimOutbox(db: Db) {
   const { data: last } = await db.from("wa_outbox").select("sent_at").not("sent_at", "is", null).order("sent_at", { ascending: false }).limit(1);
   const since = Date.now() - (last?.[0]?.sent_at ? new Date(last[0].sent_at).getTime() : 0);
   if (since < GAP_MIN) return json({ enabled: true, messages: [] });
-  let { data: q } = await db.from("wa_outbox").select("id, to_phone, body").eq("status", "queued").not("kind", "like", "holiday_%").order("created_at").limit(1);
+  let { data: q } = await db.from("wa_outbox").select("id, to_phone, body, kind").eq("status", "queued").not("kind", "like", "holiday_%").order("created_at").limit(1);
   // Toplu tebrik: yalnız 10:00–20:00 arası, 1,5–2 dk düzensiz aralıkla (insan gibi)
   const hr = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/Istanbul" }).format(new Date()));
   if (!q?.length && hr >= 10 && hr < 20 && since > GAP_BULK + Math.random() * 30_000) {
@@ -70,8 +71,11 @@ async function claimRows(db: Db, rows: OutRow[]) {
     if (m.kind === "wa_edit") { if (m.quoted_wa_id) out.push({ id: m.id, to: m.to_phone, body: "", edit: { id: m.quoted_wa_id, text: m.body } }); else await db.from("wa_outbox").update({ status: "failed", error: "mesaj yok" }).eq("id", m.id); continue; }
     if (m.kind === "wa_location") { out.push({ id: m.id, to: m.to_phone, body: m.body, location: { lat: SALON_LOCATION.lat, lng: SALON_LOCATION.lng, name: SALON_LOCATION.name, address: SALON_LOCATION.address } }); continue; }
     if (m.kind === "wa_react") { if (q) out.push({ id: m.id, to: m.to_phone, body: "", react: { id: q.wa_id, fromMe: q.from_me, emoji: m.body } }); else await db.from("wa_outbox").update({ status: "failed", error: "mesaj yok" }).eq("id", m.id); continue; }
+    // Otomatik mesajlar gecikmeyle gidebilir: selam gönderim anının saatine göre yenilenir (elle yazılanlara dokunulmaz)
+    const body = m.kind === "manual" ? m.body : applyTimeGreeting(m.body);
+    if (body !== m.body) await db.from("wa_outbox").update({ body }).eq("id", m.id);
     out.push({
-      id: m.id, to: m.to_phone, body: m.body,
+      id: m.id, to: m.to_phone, body,
       ...(m.media_path ? { media: { path: m.media_path, mime: m.media_mime ?? "application/octet-stream", name: m.media_name ?? "dosya", ...(m.ptt ? { ptt: true } : {}) } } : {}),
       ...(q ? { quoted: { id: q.wa_id, fromMe: q.from_me, body: q.body.slice(0, 500) } } : {}),
     });
