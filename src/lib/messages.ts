@@ -46,9 +46,38 @@ export function pickLocale(c: { locale?: string | null; phone?: string | null; n
 
 export type Fill = { yil?: string; randevu_link?: string; ad: string; tarih?: string; saat?: string; hizmetler?: string; personel?: string; toplam?: string; salon: string; yorum_link?: string; son_ziyaret?: string };
 
+/** Günün saatine göre selamlama (İstanbul saati). Adem kuralı 29.12.2026:
+    sabah günaydın, gün içinde iyi günler, akşam iyi akşamlar, gece iyi geceler. */
+export function timeGreeting(locale: MsgLocale, now: Date = new Date()): string {
+  const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/Istanbul" }).format(now)) % 24;
+  const part = h >= 5 && h < 12 ? 0 : h >= 12 && h < 18 ? 1 : h >= 18 && h < 22 ? 2 : 3;
+  const G: Record<MsgLocale, string[]> = {
+    tr: ["Günaydın", "İyi günler", "İyi akşamlar", "İyi geceler"],
+    en: ["Good morning", "Good afternoon", "Good evening", "Good evening"],
+    ru: ["Доброе утро", "Добрый день", "Добрый вечер", "Доброй ночи"],
+  };
+  return G[locale][part];
+}
+
+const GREET_RE = /^(Merhaba|Günaydın|İyi günler|İyi akşamlar|İyi geceler|Hello|Hi|Good morning|Good afternoon|Good evening|Здравствуйте|Доброе утро|Добрый день|Добрый вечер|Доброй ночи)(,?)(?=[\s🌸!]|$)/u;
+const TR_G = new Set(["Merhaba", "Günaydın", "İyi günler", "İyi akşamlar", "İyi geceler"]);
+const RU_G = new Set(["Здравствуйте", "Доброе утро", "Добрый день", "Добрый вечер", "Доброй ночи"]);
+
+/** Mesajın (çok dilli mesajda her bölümün) başındaki selamı saate uygun selamla değiştirir:
+    "Merhaba Ayşe Hanım 🌸" → "Günaydın Ayşe Hanım 🌸". Selamla başlamayan metne dokunmaz.
+    Şablon doldurulurken ve sıradaki mesaj gönderilirken (gecikmeli gidenler için) uygulanır. */
+export function applyTimeGreeting(text: string, now: Date = new Date()): string {
+  return text.split("\n\n— — —\n\n").map((part) => {
+    const m = part.match(GREET_RE);
+    if (!m) return part;
+    const loc: MsgLocale = TR_G.has(m[1]) ? "tr" : RU_G.has(m[1]) ? "ru" : "en";
+    return timeGreeting(loc, now) + m[2] + part.slice(m[0].length);
+  }).join("\n\n— — —\n\n");
+}
+
 /** Değişkenleri doldurur; paragraf düzenini (satır sonlarını) korur.
     Değeri boş kalan değişkenin bulunduğu satır (ör. "• Uzmanınız: {personel}") tamamen çıkarılır. */
-export function fill(template: string, f: Fill) {
+export function fill(template: string, f: Fill, now: Date = new Date()) {
   const vals = f as Record<string, string | undefined>;
   const lines = template.replace(/\r\n/g, "\n").split("\n").flatMap((line) => {
     let empty = false;
@@ -60,7 +89,7 @@ export function fill(template: string, f: Fill) {
     });
     return empty ? [] : [out.replace(/[ \t]{2,}/g, " ").trimEnd()];
   });
-  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  return applyTimeGreeting(lines.join("\n").replace(/\n{3,}/g, "\n\n").trim(), now);
 }
 
 export function waLink(phone: string, text: string) {
