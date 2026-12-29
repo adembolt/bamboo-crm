@@ -45,6 +45,22 @@ const OVERRIDES: Record<string, Partial<Record<Lang, string>>> = {
   "1 Body Care Consultant": { tr: "Vücut Bakım Danışmanlığı", en: "Body Care Consultation" },
 };
 
+/** Akıllı Ayak Bakımı: müşteri online sayfada da WhatsApp mesajında da bu sade adları görür (hastalık/tedavi sözcüğü yok); CRM adı değişmez */
+const FOOT: Record<string, Record<Lang, string>> = {
+  "AKILLI UZMAN PEDİKÜR – MANTAR BAKIM RİTÜELİ": { tr: "Akıllı Uzman Pedikür – Özel Bakım Ritüeli", en: "Smart Expert Pedicure – Special Care Ritual", ru: "Экспертный смарт-педикюр – особый ритуал ухода" },
+  "ÖZEL DÜZENLİ AYAK BAKIMI": { tr: "Düzenli Uzman Ayak Bakımı", en: "Regular Expert Foot Care", ru: "Регулярный уход за стопами" },
+  "ZORLU AYAKLAR İÇİN UZMAN PEDİKÜR (ÇATLAK, NASIR, KURU CİLT)": { tr: "Zorlu Ayaklar için Uzman Pedikür (Çatlak, Nasır, Kuru Cilt)", en: "Expert Pedicure for Hard Feet (Cracks, Calluses, Dry Skin)", ru: "Экспертный педикюр для трудных стоп (трещины, мозоли, сухая кожа)" },
+  "HASSAS (DİYABETLİ) AYAKLAR İÇİN AKILLI UZMAN PEDİKÜR": { tr: "Hassas Ayaklar için Akıllı Uzman Pedikür", en: "Smart Expert Pedicure for Sensitive Feet", ru: "Экспертный смарт-педикюр для чувствительных стоп" },
+  "ÇATLAĞI BAKIMI": { tr: "Çatlak Topuk Bakımı", en: "Cracked Heel Care", ru: "Уход за пятками с трещинами" },
+  "ÇOCUK UZMAN PEDİKÜRÜ": { tr: "Çocuklar için Uzman Pedikür", en: "Expert Pedicure for Kids", ru: "Детский экспертный педикюр" },
+  "TIRNAK BATMASI İÇİN BAKIM VE DÜZELTİLME BASIT": { tr: "Batık Tırnak Bakımı", en: "Ingrown Nail Care", ru: "Уход при вросшем ногте" },
+  "TİTANYUM DİŞ DÜZELTME SİSTEMİ": { tr: "Titanyum Tel ile Tırnak Düzeltme", en: "Nail Correction with Titanium Thread", ru: "Коррекция ногтя титановой нитью" },
+  "ZOR TIRNAKLARIN KESİLMESİ": { tr: "Zor Tırnakların Kesimi", en: "Trimming of Difficult Nails", ru: "Стрижка сложных ногтей" },
+  "TIRNAK PLAĞI ONARIM BAKIMI": { tr: "Tırnak Plağı Onarım Bakımı", en: "Nail Plate Restoration Care", ru: "Восстановление ногтевой пластины" },
+  "KÖK NASIR TEMİZLİĞİ": { tr: "Nasır Bakımı", en: "Corn & Callus Care", ru: "Уход за мозолями" },
+};
+export const isFoot = (row: Names) => row.name_tr in FOOT;
+
 const cap = (w: string, loc: string) => w.charAt(0).toLocaleUpperCase(loc) + w.slice(1);
 
 function word(w: string, lang: Lang, first: boolean, afterQuote: boolean): string {
@@ -84,6 +100,7 @@ const CAMPAIGN = /^(kampanya|campaign|акция)\s*[–—-]\s*/i;
 
 /** Müşterinin dilindeki ad; o dilde yoksa Rusça için önce İngilizce, sonra Türkçe */
 export function serviceLabel(row: Names, lang: Lang): { name: string; campaign: boolean } {
+  if (FOOT[row.name_tr]) return { name: FOOT[row.name_tr][lang], campaign: false };
   const order: Lang[] = lang === "ru" ? ["ru", "en", "tr"] : lang === "en" ? ["en", "tr"] : ["tr", "en"];
   const src = { tr: row.name_tr, en: row.name_en, ru: row.name_ru };
   const used = order.find((l) => src[l]?.trim()) ?? "tr";
@@ -99,6 +116,7 @@ export const isExtra = (row: Names) => EXTRA.test(row.name_tr);
 /** Müşteriye giden WhatsApp mesajındaki hizmet adı: masaj hizmetleri online sayfadaki gibi "vücut bakımı" yazılır, diğerleri CRM'deki gibi kalır (Adem, 27.12.2026) */
 export function messageServiceName(row: { name_tr: string; name_en?: string | null; name_ru?: string | null }, lang: Lang): string {
   const n = { name_tr: row.name_tr, name_en: row.name_en ?? "", name_ru: row.name_ru ?? "" };
+  if (isFoot(n)) return FOOT[n.name_tr][lang];
   if (isMassage(`${n.name_tr} ${n.name_en} ${n.name_ru}`)) return serviceLabel(n, lang).name;
   return (lang === "en" ? n.name_en : lang === "ru" ? n.name_ru : "") || n.name_tr;
 }
