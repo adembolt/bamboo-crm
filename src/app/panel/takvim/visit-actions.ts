@@ -288,6 +288,40 @@ export async function voidVisitSale(visitId: string) {
   return { ok: true as const };
 }
 
+/** Ödemesi alınmış randevunun yalnız tarihini/saatini düzeltir (Adem'in isteği: geçmiş randevularda da gün ve saat değişebilsin).
+ *  Tüm hizmetler aynı farkla kayar (süreler korunur); satışın tarihi de yeni güne taşınır, böylece kasa günü ve bordro doğru güne düşer.
+ *  Tutar, hizmet ve personel değişmez; müşteriye mesaj gitmez (tamamlanmış randevuya "saat değişti" mesajı gönderilmez). */
+export async function shiftPaidVisit(visitId: string, date: string, time: string) {
+  try { await requireManager(); } catch (e) { return { ok: false as const, error: (e as Error).message }; }
+  const { supabase } = await requireOps();
+  const t = await getT();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return { ok: false as const, error: t("Tarih veya saat geçersiz.") };
+  const { data: v } = await supabase.from("visits").select("id, visit_date, status, items:visit_items(id, starts_at, ends_at, status)").eq("id", visitId).single();
+  if (!v) return { ok: false as const, error: t("Ziyaret bulunamadı.") };
+  const items = ((v.items ?? []) as { id: string; starts_at: string; ends_at: string; status: string }[]).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  const active = items.filter((i) => i.status !== "cancelled");
+  const first = (active[0] ?? items[0]);
+  if (!first) return { ok: false as const, error: t("Randevuda hizmet yok.") };
+  const delta = new Date(localToIso(date, time)).getTime() - new Date(first.starts_at).getTime();
+  if (delta === 0 && date === v.visit_date) return { ok: true as const };
+  // kendi kendine çakışmasın: ileri kaydırırken sondan, geri kaydırırken baştan
+  for (const i of delta > 0 ? [...items].reverse() : items) {
+    const { error } = await supabase.from("visit_items").update({
+      starts_at: new Date(new Date(i.starts_at).getTime() + delta).toISOString(),
+      ends_at: new Date(new Date(i.ends_at).getTime() + delta).toISOString(),
+    }).eq("id", i.id);
+    if (error) return { ok: false as const, error: error.message.includes("overlap") ? t("O saatte personel dolu.") : error.message };
+  }
+  await supabase.from("visits").update({ visit_date: date }).eq("id", visitId);
+  if (date !== v.visit_date) {
+    await supabase.from("sales").update({ sale_date: date }).eq("visit_id", visitId);
+    await supabase.from("sales").update({ sale_date: date }).eq("visit_ref", visitId);
+  }
+  await audit("ödenmiş randevunun tarihi/saati değiştirildi", visitId, { from: `${v.visit_date} ${HHMM(first.starts_at)}`, to: `${date} ${time}` });
+  revalidatePath("/panel/takvim"); revalidatePath("/panel");
+  return { ok: true as const };
+}
+
 /** Aynı hizmetleri başka tarihe kopyalar (aynı saat, aynı personel) */
 export async function repeatVisit(visitId: string, targetDate: string) {
   const { supabase, user } = await requireOps();

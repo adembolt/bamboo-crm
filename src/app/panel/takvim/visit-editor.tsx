@@ -13,7 +13,7 @@ import { useT, useLang } from "@/lib/i18n/client";
 import { loadVisitForClose } from "@/app/panel/kasa/actions";
 import { CloseDialog } from "@/app/panel/kasa/close-dialog";
 import type { DayVisit } from "@/lib/queries/kasa";
-import { getVisitDetail, saveVisit, createVisit, deleteVisit, voidVisitSale, repeatVisit, checkPromo, addVisitFile, deleteVisitFile, staffDayItems, quickCustomer, getCustomerHistory, type SaveLine } from "./visit-actions";
+import { getVisitDetail, saveVisit, createVisit, deleteVisit, voidVisitSale, shiftPaidVisit, repeatVisit, checkPromo, addVisitFile, deleteVisitFile, staffDayItems, quickCustomer, getCustomerHistory, type SaveLine } from "./visit-actions";
 import { DateGridPicker } from "@/components/date-grid-picker";
 import { flexPrice, ruleEffect, type PriceRule } from "@/lib/flex-price";
 
@@ -145,6 +145,18 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
   const tryClose = () => { if (dirty && !confirm(t("Kaydedilmemiş değişiklikler var. Kaydetmeden kapatılsın mı?"))) return; onClose(); };
   const sale = d?.sale ?? null;
   const locked = !canWrite || !!sale;
+  // Ödemesi alınmış randevuda da tarih ve saat değiştirilebilir (yalnız bu ikisi)
+  const origTime = d?.items.filter((i) => i.status !== "cancelled" || d.visit.status === "cancelled")[0]?.time ?? "";
+  const paidTimeChanged = !!sale && !!lines[0] && (date !== d?.visit.date || lines[0].time !== origTime);
+  function savePaidTime() {
+    if (!visitId || !lines[0]) return;
+    setErr(""); setMsg(""); start(async () => {
+      const r = await shiftPaidVisit(visitId, date, lines[0].time);
+      if (!r.ok) { setErr(r.error); return; }
+      setMsg(t("Tarih ve saat güncellendi."));
+      router.refresh(); await load();
+    });
+  }
   const servicesFor = (staffId: string | null) => { const a = staffId ? props.staffServices[staffId] : undefined; return a?.length ? services.filter((s) => a.includes(s.id) || s.id === lines.find((l) => l.staffId === staffId)?.serviceId) : services; };
   const notAllowed = (l: Line) => !!(l.staffId && l.serviceId && props.staffServices[l.staffId]?.length && !props.staffServices[l.staffId].includes(l.serviceId));
   const svcById = useMemo(() => new Map(services.map((s) => [s.id, s])), [services]);
@@ -302,13 +314,14 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
         {lines[0] && (
           <div className="grid grid-cols-2 md:grid-cols-[1fr_190px_150px] gap-3 items-end">
             <label className="f col-span-2 md:col-span-1">{t("Uzman")}<span className="inp"><select value={lines[0].staffId ?? ""} disabled={locked} onChange={(e) => setLine(lines[0].key, { staffId: e.target.value || null })}><option value="">{t("— atanmamış —")}</option>{staff.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select></span></label>
-            <label className="f">{t("Tarih")}<span className="inp"><input type="date" value={date} disabled={locked} onChange={(e) => changeDate(e.target.value)} /></span></label>
-            <label className="f">{t("Saat")}<span className="inp"><input type="time" step={300} value={lines[0].time} disabled={locked} onChange={(e) => setLine(lines[0].key, { time: e.target.value })} /></span></label>
+            <label className="f">{t("Tarih")}<span className="inp"><input type="date" value={date} disabled={!canWrite} onChange={(e) => (sale ? setDate(e.target.value) : changeDate(e.target.value))} /></span></label>
+            <label className="f">{t("Saat")}<span className="inp"><input type="time" step={300} value={lines[0].time} disabled={!canWrite} onChange={(e) => setLine(lines[0].key, { time: e.target.value })} /></span></label>
           </div>
         )}
         {sale && (
           <div className="flex flex-wrap items-center gap-2">
             <span className="pill good">{t("Ödendi · {sum}", { sum: money(sale.total) })}</span>
+            {paidTimeChanged && <button type="button" className="btn sm" disabled={pending || !date || !lines[0]?.time} onClick={savePaidTime}>{pending ? t("Kaydediliyor…") : t("Tarih ve saati kaydet")}</button>}
             {canWrite && confirmAct !== "void" && <button type="button" className="btn ghost sm text-bad" disabled={pending} onClick={() => { setErr(""); setConfirmAct("void"); }}>{t("Ödemeyi iptal et")}</button>}
           </div>
         )}
