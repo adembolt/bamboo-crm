@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PRICE_RULE_COLUMNS, type PriceRule } from "@/lib/flex-price";
 import { createAdminClient } from "@/lib/supabase/server";
 import { normalizeLang, t, LANGS, experienceText } from "@/lib/booking/i18n";
-import { serviceLabel, isExtra } from "@/lib/booking/service-name";
+import { serviceLabel, isExtra, isFoot } from "@/lib/booking/service-name";
 import { bodyCare, isMassage } from "@/lib/booking/body-care";
 import { servicePopularity } from "@/lib/booking/popularity";
 import { BookingWizard } from "./booking-wizard";
@@ -55,7 +55,7 @@ export default async function BookingPage({ searchParams }: PageProps<"/randevu"
     .map(({ name_tr, name_en, name_ru, ...s }) => {
       const names = { name_tr, name_en, name_ru };
       const l = serviceLabel(names, lang);
-      return { ...s, name: l.name, campaign: l.campaign, search: `${l.name} ${bodyCare(name_tr, "tr")} ${bodyCare(name_en, "en")} ${bodyCare(name_ru, "ru")}`, body: isMassage(`${name_tr} ${name_en} ${name_ru}`), rank: l.campaign ? 0 : isExtra(names) ? 2 : 1 };
+      return { ...s, name: l.name, campaign: l.campaign, search: isFoot(names) ? LANGS.map((x) => serviceLabel(names, x).name).join(" ") : `${l.name} ${bodyCare(name_tr, "tr")} ${bodyCare(name_en, "en")} ${bodyCare(name_ru, "ru")}`, body: isMassage(`${name_tr} ${name_en} ${name_ru}`), rank: l.campaign ? 0 : isExtra(names) ? 2 : 1 };
     })
     .sort((a, b) => a.rank - b.rank || (pop[b.id] ?? 0) - (pop[a.id] ?? 0))
     .map((s) => ({ id: s.id, category_id: s.category_id, name: s.name, campaign: s.campaign, search: s.search, body: s.body, duration_min: s.duration_min, price: s.price, price_min: s.price_min, session_count: s.session_count }));
