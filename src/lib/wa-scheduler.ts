@@ -42,7 +42,7 @@ type Hol = { kind: MsgKind; year: string; women?: boolean; trOnly?: boolean; lan
 /** Tebriklere eklenen görsel/video (wa-media deposunda). Anahtar: tür:yıl */
 const HOLIDAY_MEDIA: Record<string, { media_path: string; media_mime: string; media_name: string }> = {
   "holiday_christmas:2026": { media_path: "out/tebrik-bamboo-yilbasi-2027.mp4", media_mime: "video/mp4", media_name: "Bamboo Beauty Lifes.mp4" },
-  "holiday_newyear:2026": { media_path: "out/tebrik-bamboo-yilbasi-2027.mp4", media_mime: "video/mp4", media_name: "Bamboo Beauty Lifes.mp4" },
+  "holiday_newyear:2026": { media_path: "out/tebrik-bamboo-yeni-yil-2027.mp4", media_mime: "video/mp4", media_name: "Bamboo Beauty Lifes.mp4" },
   "holiday_orthodox:2027": { media_path: "out/tebrik-bamboo-yilbasi-2027.mp4", media_mime: "video/mp4", media_name: "Bamboo Beauty Lifes.mp4" },
 };
 function secondSundayOfMay(y: number) { const d = new Date(Date.UTC(y, 4, 1)); const add = (7 - d.getUTCDay()) % 7; return `05-${String(1 + add + 7).padStart(2, "0")}`; }
