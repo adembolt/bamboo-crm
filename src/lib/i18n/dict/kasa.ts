@@ -36,6 +36,7 @@ const d: Record<string, [string, string]> = {
   // Sunucu işlemleri (hata mesajları)
   "Depoda olmayanları da göster": ["Also show out-of-stock items", "Показать и товары без остатка"],
   "Ziyaret bulunamadı.": ["Visit not found.", "Визит не найден."],
+  "Bu randevu \"Gelmedi\" olarak işaretli. Müşteri geldiyse önce randevunun durumunu değiştirin.": ["This appointment is marked as a no-show. If the client did come, change its status first.", "Эта запись отмечена как «Не пришёл». Если клиент пришёл, сначала измените статус записи."],
   "Bu ziyaret zaten kapatılmış.": ["This visit has already been closed.", "Этот визит уже закрыт."],
   "Paket bulunamadı.": ["Package not found.", "Абонемент не найден."],
   "Pakette yeterli seans yok.": ["Not enough sessions left in the package.", "В абонементе недостаточно сеансов."],

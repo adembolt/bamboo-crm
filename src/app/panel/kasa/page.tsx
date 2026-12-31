@@ -36,7 +36,7 @@ export default async function KasaPage({ searchParams }: PageProps<"/panel/kasa"
         <Kpi label={t("Günün cirosu")} value={money(sum.gross)} sub={t("KDV {kdv} · net {net}", { kdv: money(sum.kdv), net: money(sum.net) })} accent />
         <Kpi label={t("Nakit")} value={money(sum.byMethod.cash ?? 0)} sub={t("kasada {amount}", { amount: money(sum.cashNet) })} />
         <Kpi label={t("Kart")} value={money(sum.byMethod.card ?? 0)} sub={t("havale {amount}", { amount: money(sum.byMethod.transfer ?? 0) })} />
-        <Kpi label={t("Bekleyen")} value={money(sum.expected)} sub={t("{n} açık ziyaret", { n: day.visits.filter((v) => !v.sale).length })} warn={sum.expected > 0} />
+        <Kpi label={t("Bekleyen")} value={money(sum.expected)} sub={t("{n} açık ziyaret", { n: day.visits.filter((v) => v.open).length })} warn={sum.expected > 0} />
         <Kpi label={t("Gider")} value={money(sum.expenses)} sub={`${t("{n} kayıt", { n: day.expenses.length })}${(sum.byMethod.gift_card || sum.byMethod.points) ? ` · ${t("çek/puan {amount}", { amount: money((sum.byMethod.gift_card ?? 0) + (sum.byMethod.points ?? 0)) })}` : ""}`} />
       </div>
 
