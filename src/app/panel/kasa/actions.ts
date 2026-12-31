@@ -25,6 +25,7 @@ export async function closeVisit(input: CloseVisitInput) {
   const t = await getT();
   const { data: visit } = await userDb.from("visits").select("id, customer_id, visit_date, status").eq("id", input.visitId).single();
   if (!visit) return { ok: false as const, error: t("Ziyaret bulunamadı.") };
+  if (visit.status === "no_show") return { ok: false as const, error: t("Bu randevu \"Gelmedi\" olarak işaretli. Müşteri geldiyse önce randevunun durumunu değiştirin.") };
   // Personel (kiracı) yalnız tamamen kendisine ait randevunun ödemesini nakit/kart/havale ile alır
   if (staffId) {
     const { count } = await createAdminClient().from("visit_items").select("id", { count: "exact", head: true }).eq("visit_id", visit.id).neq("staff_id", staffId).neq("status", "cancelled");
@@ -37,7 +38,7 @@ export async function closeVisit(input: CloseVisitInput) {
   const { data: existing } = await supabase.from("sales").select("id").eq("visit_id", visit.id).maybeSingle();
   if (existing) return { ok: false as const, error: t("Bu ziyaret zaten kapatılmış.") };
 
-  const { data: items } = await supabase.from("visit_items").select("id, service_name, staff_id, price, discount, status").eq("visit_id", visit.id).neq("status", "cancelled");
+  const { data: items } = await supabase.from("visit_items").select("id, service_name, staff_id, price, discount, status").eq("visit_id", visit.id).not("status", "in", "(cancelled,no_show)"); // gelinmeyen hizmet faturaya girmez
   const pkgUse = input.packageUse ?? {};
   // Paketten düşülecek kalemler: paket kalan seans kontrolü
   const pkgIds = [...new Set(Object.values(pkgUse))];
@@ -133,7 +134,7 @@ export async function closeVisit(input: CloseVisitInput) {
   }
   if (visit.customer_id) await awardReferral(supabase, visit.customer_id, sale.id).catch(() => {});
   await supabase.from("visits").update({ status: "completed", discount_percent: input.discountPercent }).eq("id", visit.id);
-  await supabase.from("visit_items").update({ status: "completed" }).eq("visit_id", visit.id).neq("status", "cancelled");
+  await supabase.from("visit_items").update({ status: "completed" }).eq("visit_id", visit.id).not("status", "in", "(cancelled,no_show)");
 
   revalidatePath("/panel/kasa"); revalidatePath("/panel/takvim"); revalidatePath("/panel");
   return { ok: true as const, saleId: sale.id, total };
@@ -324,6 +325,7 @@ export async function loadVisitForClose(visitId: string): Promise<{ ok: true; vi
   const day = await loadKasaDay(supabase, v.visit_date);
   const visit = day.visits.find((x) => x.id === visitId);
   if (!visit) return { ok: false, error: t("Ziyaret bulunamadı.") };
+  if (visit.status === "no_show") return { ok: false, error: t("Bu randevu \"Gelmedi\" olarak işaretli. Müşteri geldiyse önce randevunun durumunu değiştirin.") };
   if (visit.sale) return { ok: false, error: t("Bu ziyaretin ödemesi zaten alınmış.") };
   return { ok: true, visit };
 }

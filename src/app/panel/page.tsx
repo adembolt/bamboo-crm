@@ -17,7 +17,7 @@ export default async function TodayPage() {
   const active = day.items.filter((i) => i.status !== "cancelled");
   const visits = new Map<string, typeof active>();
   for (const i of active) visits.set(i.visit_id, [...(visits.get(i.visit_id) ?? []), i]);
-  const expected = active.reduce((s, i) => s + Number(i.price) - Number(i.discount), 0);
+  const expected = active.filter((i) => i.status !== "no_show").reduce((s, i) => s + Number(i.price) - Number(i.discount), 0);
   const done = active.filter((i) => i.status === "completed").reduce((s, i) => s + Number(i.price) - Number(i.discount), 0);
   const tomorrow = addDays(d, 1), week7 = addDays(d, 6);
   const monthStart = d.slice(0, 8) + "01";
@@ -38,14 +38,14 @@ export default async function TodayPage() {
   ]);
   const remindersDue = (tmr ?? []).filter((v) => !([] as { kind: string }[]).concat((v.message_log as unknown as { kind: string }[] | null) ?? []).some((m) => m.kind === "reminder")).length;
   const hasAny = (x: unknown) => (Array.isArray(x) ? x.length > 0 : !!x);
-  const unpaidList = (unpaid ?? []).filter((v) => !hasAny(v.sales) && v.items.some((i) => i.status !== "cancelled"));
+  const unpaidList = (unpaid ?? []).filter((v) => !hasAny(v.sales) && v.items.some((i) => i.status !== "cancelled" && i.status !== "no_show"));
   const lowStock = (prods ?? []).filter((p) => Number(p.stock_qty) <= Number(p.min_stock)).length;
   const monthTotal = (monthSales ?? []).reduce((a, x) => a + Number(x.total), 0);
   const prevTotal = (prevSales ?? []).reduce((a, x) => a + Number(x.total), 0);
   const trend = prevTotal > 0 ? Math.round(((monthTotal - prevTotal) / prevTotal) * 100) : null;
   const days = Array.from({ length: 7 }, (_, i) => addDays(d, i)).map((dd) => {
     const vs = (weekV ?? []).filter((v) => v.visit_date === dd);
-    const amount = vs.reduce((a, v) => a + v.items.filter((i) => i.status !== "cancelled").reduce((b, i) => b + Number(i.price) - Number(i.discount), 0), 0);
+    const amount = vs.reduce((a, v) => a + v.items.filter((i) => i.status !== "cancelled" && i.status !== "no_show").reduce((b, i) => b + Number(i.price) - Number(i.discount), 0), 0);
     return { date: dd, n: vs.length, amount };
   });
   const maxN = Math.max(1, ...days.map((x) => x.n));
@@ -85,7 +85,7 @@ export default async function TodayPage() {
               <summary className="cursor-pointer text-muted">{t("Ödemesi alınmamış ziyaretler")}</summary>
               <ul className="grid gap-1 mt-2">
                 {unpaidList.slice(0, 8).map((v) => (
-                  <li key={v.id}><Link className="flex justify-between gap-2 hover:underline" href={`/panel/kasa?d=${v.visit_date}`}><span className="truncate">{fmtDate(v.visit_date)} · {v.customer ? `${v.customer.first_name} ${v.customer.last_name}` : t("Müşterisiz")}</span><span className="num">{money(v.items.filter((i) => i.status !== "cancelled").reduce((a, i) => a + Number(i.price) - Number(i.discount), 0))}</span></Link></li>
+                  <li key={v.id}><Link className="flex justify-between gap-2 hover:underline" href={`/panel/kasa?d=${v.visit_date}`}><span className="truncate">{fmtDate(v.visit_date)} · {v.customer ? `${v.customer.first_name} ${v.customer.last_name}` : t("Müşterisiz")}</span><span className="num">{money(v.items.filter((i) => i.status !== "cancelled" && i.status !== "no_show").reduce((a, i) => a + Number(i.price) - Number(i.discount), 0))}</span></Link></li>
                 ))}
               </ul>
             </details>

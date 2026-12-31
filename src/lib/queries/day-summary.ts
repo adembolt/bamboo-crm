@@ -68,7 +68,7 @@ export async function loadDaySummary(
   // Para: kasa özeti + randevu tutarı + satış dökümü
   const sum = summarize(visits, kasa.expenses, Number(kasa.settings.kdv_rate), kasa.otherSales);
   const cash = sum.byMethod.cash ?? 0;
-  const bookedTotal = visits.reduce((s, v) => s + v.items.filter((i) => i.status !== "cancelled").reduce((a, i) => a + Number(i.price) - Number(i.discount), 0) * (1 - Number(v.discount_percent) / 100), 0);
+  const bookedTotal = visits.reduce((s, v) => s + v.items.filter((i) => i.status !== "cancelled" && i.status !== "no_show").reduce((a, i) => a + Number(i.price) - Number(i.discount), 0) * (1 - Number(v.discount_percent) / 100), 0);
   const { data: rows } = await supabase.from("sale_items").select("kind, qty, total, sale:sales!inner(sale_date)").eq("sale.sale_date", date);
   const bucket = () => ({ n: 0, sum: 0 });
   const sales = { total: 0, services: bucket(), products: bucket(), packages: bucket(), giftCards: bucket() };

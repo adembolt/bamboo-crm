@@ -20,7 +20,7 @@ export function KasaDay(props: { date: string; visits: DayVisit[]; otherSales: O
   const [closing, setClosing] = useState<DayVisit | null>(null);
   const [err, setErr] = useState("");
   const staffName = (id: string | null) => staff.find((s) => s.id === id)?.full_name ?? "—";
-  const open = visits.filter((v) => !v.sale);
+  const open = visits.filter((v) => v.open);
   const closed = visits.filter((v) => v.sale);
 
   function run(fn: () => Promise<{ ok: boolean; error?: string } | void>) {
@@ -110,7 +110,7 @@ export function KasaDay(props: { date: string; visits: DayVisit[]; otherSales: O
 
 function VisitRow({ v, staffName, action }: { v: DayVisit; staffName: (id: string | null) => string; action: React.ReactNode }) {
   const t = useT();
-  const items = v.items.filter((i) => i.status !== "cancelled").sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  const items = v.items.filter((i) => i.status !== "cancelled" && i.status !== "no_show").sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   const sub = items.reduce((s, i) => s + Number(i.price) - Number(i.discount), 0);
   return (
     <div className="grid grid-cols-[1fr_auto] gap-3 items-center rounded-xl bg-sunk px-3 py-2">

@@ -14,7 +14,7 @@ export function CloseDialog({ v, staffName, onClose, onDone }: { v: DayVisit; st
   const t = useT();
   const [pending, start] = useTransition();
   const [err, setErr] = useState("");
-  const items = v.items.filter((i) => i.status !== "cancelled");
+  const items = v.items.filter((i) => i.status !== "cancelled" && i.status !== "no_show");
   const [prices, setPrices] = useState<Record<string, string>>(Object.fromEntries(items.map((i) => [i.id, String(Number(i.price))])));
   const [disc, setDisc] = useState(String(v.discount_percent || 0));
   const [pkgUse, setPkgUse] = useState<Record<string, string>>({});
