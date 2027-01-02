@@ -64,6 +64,8 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
   const [date, setDate] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
   const [customer, setCustomer] = useState<PickedCustomer | null>(null);
+  // Müşteri kartındaki kalıcı indirim (%) — yeni eklenen hizmetlere kendiliğinden uygulanır
+  const [custDisc, setCustDisc] = useState(0);
   const [newCust, setNewCust] = useState<{ first_name: string; last_name: string; phone: string } | null>(null);
   const [anon, setAnon] = useState(false);
   const [status, setStatus] = useState<VisitStatus>("confirmed");
@@ -144,6 +146,19 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
   }, [histCustomerId, visitId]);
   const tryClose = () => { if (dirty && !confirm(t("Kaydedilmemiş değişiklikler var. Kaydetmeden kapatılsın mı?"))) return; onClose(); };
   const sale = d?.sale ?? null;
+  const custId = customer?.id ?? null;
+  useEffect(() => {
+    let alive = true;
+    if (!custId) { const z = setTimeout(() => { if (alive) setCustDisc(0); }, 0); return () => { alive = false; clearTimeout(z); }; }
+    createClient().from("customers").select("discount_percent").eq("id", custId).maybeSingle().then(({ data }) => {
+      if (!alive) return;
+      const pct = Math.max(0, Math.min(100, Number(data?.discount_percent) || 0));
+      setCustDisc(pct);
+      // henüz kaydedilmemiş (yeni) satırlarda indirim yoksa müşteri indirimini uygula
+      if (pct > 0 && !sale) setLines((ls) => { const nx = ls.map((l) => (!l.id && !l.packageId && !(Number(l.discPct) > 0) && !(Number(l.discAmt) > 0)) ? { ...l, discPct: String(pct), discAmt: String(r2(((Number(l.price) || 0) * pct) / 100)) } : l); return nx.some((l, i) => l !== ls[i]) ? nx : ls; });
+    });
+    return () => { alive = false; };
+  }, [custId, sale]);
   const locked = !canWrite || !!sale;
   // Ödemesi alınmış randevuda da tarih ve saat değiştirilebilir (yalnız bu ikisi)
   const origTime = d?.items.filter((i) => i.status !== "cancelled" || d.visit.status === "cancelled")[0]?.time ?? "";
@@ -192,7 +207,7 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
   function addLine() {
     const last = ordered[ordered.length - 1];
     const tm = last ? hhmm(toMin(last.time) + (Number(last.duration) || 0)) : "10:00";
-    setLines((ls) => [...ls, { key: k(), serviceId: null, serviceName: "", staffId: last?.staffId ?? staff[0]?.id ?? null, time: tm, duration: "60", price: "0", discPct: "0", discAmt: "0" }]);
+    setLines((ls) => [...ls, { key: k(), serviceId: null, serviceName: "", staffId: last?.staffId ?? staff[0]?.id ?? null, time: tm, duration: "60", price: "0", discPct: String(custDisc || 0), discAmt: "0" }]);
   }
 
   // Planlama için kalan süre: personelin bir sonraki randevusuna / kapanışa
@@ -389,7 +404,7 @@ export function VisitEditor(props: { visitId: string | null; draft?: NewVisitDra
             <div className="text-[13px] text-muted">{t("Müşteri")}</div>
             {anon ? <p className="rounded-xl bg-sunk px-3 py-2 text-sm text-muted">{t("Anonim randevu (müşteri kaydı yok)")}</p> : (
               <div className="flex items-start gap-2">
-                <div className="flex-1 min-w-0">{locked && customer ? <div className="rounded-xl bg-green-soft px-3 py-2 font-semibold">{customer.first_name} {customer.last_name}</div> : <CustomerPicker value={customer} onChange={setCustomer} onNew={setNewCust} />}</div>
+                <div className="flex-1 min-w-0">{locked && customer ? <div className="rounded-xl bg-green-soft px-3 py-2 font-semibold">{customer.first_name} {customer.last_name}</div> : <CustomerPicker value={customer} onChange={setCustomer} onNew={setNewCust} />}{custDisc > 0 && <span className="pill good mt-1 inline-block">{t("Müşteri indirimi %{p} — yeni hizmetlere uygulanır", { p: custDisc })}</span>}</div>
                 {c && customer?.id === c.id && <a href={`/panel/musteriler/${c.id}`} target="_blank" rel="noreferrer" className="btn ghost sm" title={t("Müşteri kartı")}>i</a>}
               </div>
             )}
