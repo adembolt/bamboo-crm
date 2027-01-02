@@ -164,6 +164,7 @@ const d: Record<string, [string, string]> = {
   "Ödeme iptal edildi. Randevu artık düzenlenebilir.": ["Payment cancelled. The appointment can be edited again.", "Оплата отменена. Запись снова можно редактировать."],
   "Ödendi · {sum}": ["Paid · {sum}", "Оплачено · {sum}"],
   "Ödemeyi iptal et": ["Cancel payment", "Отменить оплату"],
+  "Müşteri indirimi %{p} — yeni hizmetlere uygulanır": ["Customer discount {p}% — applied to new services", "Скидка клиента {p}% — применяется к новым услугам"],
   "Tarih ve saati kaydet": ["Save date and time", "Сохранить дату и время"],
   "Tarih ve saat güncellendi.": ["Date and time updated.", "Дата и время обновлены."],
   "Tarih veya saat geçersiz.": ["Invalid date or time.", "Неверная дата или время."],
